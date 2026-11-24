@@ -23,6 +23,7 @@ import { getCreatorId } from "@/shared/lib/creatorId";
 import { getStorageProvider } from "@/shared/storage";
 import { isTauriEnvironment } from "@/shared/storage/tauriSqlBackend";
 import { storedItemToResponse, storedSceneToResponse } from "@/shared/storage/assetRecords";
+import { isOfficialCatalog } from "@/shared/storage/starterCatalogFork";
 import type {
   StorageProvider,
   StoredAssetItem,
@@ -139,6 +140,9 @@ export async function updateItem(
   const p = await assetPoolDeps.provider();
   const rows = unwrap(await p.listItems(scopeOf({ authorId }, true)), "道具读取");
   const current = pick(rows, id, "道具");
+  if (isOfficialCatalog(current.catalogKey, current.authorId)) {
+    throw new Error("官方目录条目只读，请先 Fork 再编辑");
+  }
   const merged: StoredAssetItem = {
     ...current,
     name: data.name ?? current.name,
@@ -161,6 +165,10 @@ export async function removeItem(id: string): Promise<void> {
     return;
   }
   const p = await assetPoolDeps.provider();
+  const current = unwrap(await p.getItem(id), "道具读取");
+  if (isOfficialCatalog(current.catalogKey, current.authorId)) {
+    throw new Error("官方目录条目只读，不能删除");
+  }
   unwrap(await p.deleteItem(id), "道具删除");
 }
 
@@ -217,6 +225,12 @@ export async function createScene(
     rules: data.rules ?? null,
     tags: data.tags ?? [],
     nodeTemplates: data.node_templates ?? [],
+    states: (data.states ?? []).map((state) => ({
+      key: state.key,
+      name: state.name,
+      imagePath: state.image_path,
+      ...(state.description ? { description: state.description } : {}),
+    })),
     imagePath: data.image_path ?? null,
     isPublic: data.is_public ?? false,
     authorId: owner,
@@ -235,6 +249,9 @@ export async function updateScene(
   const p = await assetPoolDeps.provider();
   const rows = unwrap(await p.listScenes(scopeOf({ authorId })), "场景读取");
   const current = pick(rows, id, "场景");
+  if (isOfficialCatalog(current.catalogKey, current.authorId)) {
+    throw new Error("官方目录条目只读，请先 Fork 再编辑");
+  }
   const merged: StoredAssetScene = {
     ...current,
     name: data.name ?? current.name,
@@ -246,6 +263,14 @@ export async function updateScene(
     rules: data.rules === undefined ? current.rules : data.rules,
     tags: data.tags ?? current.tags,
     nodeTemplates: data.node_templates ?? current.nodeTemplates,
+    states: data.states
+      ? data.states.map((state) => ({
+          key: state.key,
+          name: state.name,
+          imagePath: state.image_path,
+          ...(state.description ? { description: state.description } : {}),
+        }))
+      : current.states,
     imagePath: data.image_path === undefined ? current.imagePath : data.image_path,
     isPublic: data.is_public ?? current.isPublic,
   };
@@ -260,6 +285,10 @@ export async function removeScene(id: string): Promise<void> {
     return;
   }
   const p = await assetPoolDeps.provider();
+  const current = unwrap(await p.getScene(id), "场景读取");
+  if (isOfficialCatalog(current.catalogKey, current.authorId)) {
+    throw new Error("官方目录条目只读，不能删除");
+  }
   unwrap(await p.deleteScene(id), "场景删除");
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router";
+import { useParams, useNavigate, useLocation } from "react-router";
 import { useCharacter, useUpdateCharacter } from "@/shared/hooks/useCharacters";
 import { useEditorStore } from "@/shared/stores";
 import { CharacterEditor } from "@/features/character";
@@ -18,6 +18,7 @@ import { routes } from "@/shared/lib/routes";
 export default function EditCharacterPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { data: character, isLoading, error } = useCharacter(id!);
   const updateCharacter = useUpdateCharacter();
   const { draft, setDraft, markClean } = useEditorStore();
@@ -93,6 +94,7 @@ export default function EditCharacterPage() {
           onImageChange={setImagePath}
           isPublic={isPublic}
           onPublicChange={setIsPublic}
+          initialLayer={location.hash === "#avatar" ? "sprites" : "anchor"}
         />
       </Card>
 

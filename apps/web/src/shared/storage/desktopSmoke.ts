@@ -3,7 +3,12 @@
  * 验证链路：plugin-sql → TauriSqlBackend → SqliteStorageProvider → 契约关键语义。
  * 输出可 grep 标记：AXIFORGE-DESKTOP-STORAGE: PASS / FAIL <步骤>
  */
-import { createStorageProvider, exportProjectAsAxsp, getSeedOutcome } from "./index";
+import {
+  createStorageProvider,
+  exportProjectAsAxsp,
+  getCatalogSyncOutcome,
+  getSeedOutcome,
+} from "./index";
 import { assetDisplayUrl, getLocalAssetRoot } from "./assetContext";
 import { localAssetPath, unpackAxsp, type StorageProvider } from "@axiforge/editor-core";
 import { loadStoryOffline } from "./offlineStory";
@@ -80,6 +85,14 @@ export async function smokeDesktopStorage(): Promise<boolean> {
     mark(seedOk, `seed ${JSON.stringify(seed)}`);
     if (!seedOk) {
       await writeResultFile(`FAIL seed: ${JSON.stringify(seed)}`);
+      return false;
+    }
+
+    const catalog = getCatalogSyncOutcome();
+    const catalogOk = catalog !== null && catalog.errors.length === 0 && catalog.conflicts.length === 0;
+    mark(catalogOk, `catalog ${JSON.stringify(catalog)}`);
+    if (!catalogOk) {
+      await writeResultFile(`FAIL catalog: ${JSON.stringify(catalog)}`);
       return false;
     }
 

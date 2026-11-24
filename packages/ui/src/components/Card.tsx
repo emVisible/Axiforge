@@ -1,5 +1,4 @@
-import { Children, isValidElement, type HTMLAttributes, type ReactNode } from "react";
-import { Link } from "react-router";
+import { type HTMLAttributes, type ReactNode } from "react";
 
 import { cardTheme, type SurfaceTheme } from "./cardTheme";
 import { cn } from "./formStyles";
@@ -56,35 +55,6 @@ export function Card({
   );
 }
 
-interface CardLinkProps {
-  to: string;
-  theme?: SurfaceTheme;
-  className?: string;
-  children: ReactNode;
-}
-
-export function CardLink({
-  to,
-  theme,
-  className = "",
-  children,
-}: CardLinkProps) {
-  const resolvedTheme = useResolvedSurfaceTheme(theme);
-  const t = cardTheme[resolvedTheme];
-  return (
-    <Link
-      to={to}
-      className={cn(
-        "group block rounded-2xl border p-5 transition-[border-color,box-shadow,background-color,transform] duration-200",
-        t.surface,
-        className,
-      )}
-    >
-      {children}
-    </Link>
-  );
-}
-
 export function CardGrid({
   children,
   className = "",
@@ -94,32 +64,21 @@ export function CardGrid({
   children: ReactNode;
   className?: string;
   stagger?: boolean;
-  density?: "default" | "compact";
+  density?: "default" | "compact" | "portrait";
 }) {
   return (
     <div
       className={cn(
-        density === "compact"
-          ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-          : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3",
+        density === "portrait"
+          ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+          : density === "compact"
+            ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3",
+        stagger && "stagger-grid",
         className,
       )}
     >
-      {stagger
-        ? Children.map(children, (child, index) => {
-            if (!isValidElement(child)) return child;
-            if (index >= 6) return child;
-            return (
-              <div
-                key={child.key ?? index}
-                className="animate-fade-in"
-                style={{ animationDelay: `${index * 60}ms` }}
-              >
-                {child}
-              </div>
-            );
-          })
-        : children}
+      {children}
     </div>
   );
 }

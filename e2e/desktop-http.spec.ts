@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -130,7 +130,7 @@ test.describe("E14 桌面态不发云端请求", () => {
     await page.goto("/?storage=memory", { waitUntil: "load" });
 
     await expect(page).toHaveURL(/\/studio\/projects(?:\?.*)?$/);
-    await expect(page.getByRole("heading", { name: "剧本" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "剧本", exact: true })).toBeVisible();
     expect(hits, `桌面首屏访问了云 API：${hits.join(", ")}`).toEqual([]);
   });
 
@@ -187,7 +187,7 @@ test.describe("E18 云端专属入口在桌面态隐藏，而不是演成空态"
 
     await page.addInitScript(DESKTOP_MARKER_INIT);
     await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
-    await expect(page.getByText("还没有剧本")).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText("【教程】回声·第一件旧物").first()).toBeVisible({ timeout: 8000 });
     await expect(page.getByText("模板", { exact: true })).toHaveCount(0);
     await expect(page.getByText("元剧本", { exact: true })).toHaveCount(0);
   });
@@ -455,7 +455,7 @@ test.describe("E19 桌面态的 AI 建档建议显式缺席", () => {
  * 工程域的创建/删除当时仍直连 `projectApi`，桌面上点「新建剧本」是发给一个不存在的服务端。
  */
 test.describe("E17 桌面态点击路径写进本地库", () => {
-  test("新建剧本 → 落到工程页 → 列表里看得见 → 删除 → 列表回到空态，全程零 /api/v1", async ({
+  test("新建剧本 → 落到工程页 → 列表里看得见 → 删除 → 只剩官方剧本，全程零 /api/v1", async ({
     page,
   }) => {
     const hits: string[] = [];
@@ -475,7 +475,7 @@ test.describe("E17 桌面态点击路径写进本地库", () => {
 
     // 判据可达性：先证明这条路径真的走本地库，否则下面的「零请求」是假绿
     await expect(page.evaluate(() => "__TAURI_INTERNALS__" in window)).resolves.toBe(true);
-    await expect(page.getByText("还没有剧本")).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText("【教程】回声·第一件旧物").first()).toBeVisible({ timeout: 8000 });
 
     await page.getByRole("button", { name: "新建剧本" }).click();
     await page.getByPlaceholder("剧本标题").fill("桌面可建");
@@ -775,7 +775,8 @@ test.describe("E17 桌面态点击路径写进本地库", () => {
 
     await card.hover();
     await page.getByRole("button", { name: "删除" }).first().click();
-    await expect(page.getByText("还没有剧本")).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText("桌面可建")).toHaveCount(0, { timeout: 8000 });
+    await expect(page.getByText("【教程】回声·第一件旧物").first()).toBeVisible({ timeout: 8000 });
 
     expect(hits, `点击路径上发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
   });
@@ -1252,8 +1253,8 @@ test.describe("E48 桌面的工程列表不给 Fork 入口", () => {
  * 所以这里先按 E21 的路子建一个角色再进详情页，并且**拿同一条工具条里没被守卫的那两件当正控**
  * （`编辑` 链接、`分享` 按钮）——工具条真渲染了，缺席那三条才是"被藏了"而不是"没加载"。
  */
-test.describe("E49 桌面角色详情页不给「关系」栏与版本/Fork/删除入口", () => {
-  test("建一个真角色进详情页：编辑、分享与传记在，版本/Fork/删除/关系不在，且零 /api/v1", async ({ page }) => {
+test.describe("E49 桌面角色详情页不给「关系」与版本/Fork，但个人角色可删除", () => {
+  test("建一个真角色进详情页：编辑、调整头像、分享、传记与删除在，版本/Fork/关系不在，且零 /api/v1", async ({ page }) => {
     const hits: string[] = [];
     page.on("request", (req) => {
       const path = new URL(req.url()).pathname;
@@ -1279,7 +1280,8 @@ test.describe("E49 桌面角色详情页不给「关系」栏与版本/Fork/删�
 
     await expect(page.getByRole("button", { name: /个版本/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Fork", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "删除", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "调整头像", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "删除", exact: true })).toBeVisible();
 
     /*
      * 同一页再要一眼「关系」这一栏：`relationApi.*` 四条调用点的闸门是 `visibleCharacterTabs(localOnly)`
@@ -1289,6 +1291,19 @@ test.describe("E49 桌面角色详情页不给「关系」栏与版本/Fork/删�
      */
     await expect(page.getByRole("button", { name: "传记", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "关系", exact: true })).toHaveCount(0);
+
+    // 头像入口必须真的能走到「角色头像」编辑区（立绘 / 表情差分层默认展开）
+    await page.getByRole("link", { name: "调整头像", exact: true }).click();
+    await expect(page).toHaveURL(/\/studio\/characters\/[^/]+\/edit#avatar$/, { timeout: 8000 });
+    await expect(page.getByText("角色头像", { exact: true })).toBeVisible({ timeout: 8000 });
+    await page.goBack();
+    await expect(page.getByRole("button", { name: "删除", exact: true })).toBeVisible({ timeout: 8000 });
+
+    // 个人角色必须能在桌面删掉：走本地 Provider，不发云端请求
+    page.on("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "删除", exact: true }).click();
+    await expect(page).toHaveURL(/\/studio\/characters\/mine$/, { timeout: 8000 });
+    await expect(page.getByText("砚")).toHaveCount(0);
 
     expect(crashes, `桌面角色详情页抛了未捕获异常：${crashes.join(" | ")}`).toEqual([]);
     expect(hits, `桌面角色详情页发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
@@ -2468,5 +2483,161 @@ test.describe("E65 剪贴板不可用时，复制 ID 要说出来", () => {
     const copyId = await createCharacterThenOpenDetail(page);
     await copyId.click();
     await expect(page.getByRole("button", { name: /已复制/ })).toBeVisible({ timeout: 8000 });
+  });
+});
+
+/*
+ * E66 官方剧本的两条入口，且桌面本地库能真的打开它。
+ *
+ * 动因：教程包会随桌面首次启动播种，但"已经播过种/已经删掉"的用户没有第二条入口。
+ * 现在入口有两处：文档页的「打开官方剧本」，以及剧本页的「官方剧本」区。
+ * 这一条同时钉住：文档页可打开、链接指到启动页、剧本页能按需导入随包 `.axsp` 并进入编辑器，
+ * 全程零 /api/v1。
+ */
+test.describe("E66 官方剧本可从文档与剧本页打开（桌面本地库）", () => {
+  test("文档 → 打开官方剧本 → 剧本页网格 → 导入随包并打开，全程零 /api/v1", async ({ page }) => {
+    const hits: string[] = [];
+    page.on("request", (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.startsWith("/api/v1/")) hits.push(path);
+    });
+    const crashes: string[] = [];
+    page.on("pageerror", (e) => crashes.push(String(e).slice(0, 160)));
+
+    await page.addInitScript(DESKTOP_MARKER_INIT);
+    await page.goto("/docs/tutorials/echo-first-relic?storage=memory", { waitUntil: "load" });
+    await expect(
+      page.getByRole("heading", { name: "官方剧本：回声·第一件旧物" }),
+    ).toBeVisible({ timeout: 8000 });
+    const start = page.getByRole("link", { name: "打开官方剧本", exact: true });
+    await expect(start).toBeVisible();
+    await expect(start).toHaveAttribute("href", "/tutorials/echo");
+
+    // 内存宿主的参数不随 <Link> 传递；这里把同一落点带上测试宿主参数
+    await page.goto("/tutorials/echo?storage=memory", { waitUntil: "load" });
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 15000 });
+    await expect(page.getByText("【教程】回声·第一件旧物").first()).toBeVisible({ timeout: 10000 });
+
+    // 第二条入口：剧本页网格最前面的官方剧本卡（同名工程已存在时直接打开）
+    await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
+    await expect(page.getByText("【教程】回声·第一件旧物").first()).toBeVisible({
+      timeout: 8000,
+    });
+    await page.getByRole("button", { name: "打开副本" }).first().click();
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 15000 });
+
+    expect(crashes, `官方剧本入口抛了未捕获异常：${crashes.join(" | ")}`).toEqual([]);
+    expect(hits, `官方剧本入口发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
+  });
+});
+
+/*
+ * E67 音频编排：官方组合插入 + 本机音频上传插入（桌面本地库）。
+ *
+ * 这条守的是 V13 的第一条用户路径：素材库能看到组合、能试听/插入，上传的音频
+ * 能落进本地素材库并成为可插入的 BGM。播放是否出声由浏览器策略决定，不在这里
+ * 用看不见的 audio.play 结果冒充判据；这里只量界面与存储通路。
+ */
+test.describe("E67 音频组合与自定义音频插入（桌面本地库）", () => {
+  test("打开剪辑 → 插入官方组合 → 上传本机音频 → 插入音频轨，全程零 /api/v1", async ({
+    page,
+  }) => {
+    const hits: string[] = [];
+    page.on("request", (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.startsWith("/api/v1/")) hits.push(path);
+    });
+    const crashes: string[] = [];
+    page.on("pageerror", (e) => crashes.push(String(e).slice(0, 160)));
+
+    await page.addInitScript(DESKTOP_MARKER_INIT);
+    await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
+    await page.getByRole("button", { name: "新建剧本" }).click();
+    await page.getByPlaceholder("剧本标题").fill("音频编排判据");
+    await page.getByRole("button", { name: "创建" }).click();
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 8000 });
+
+    await expect(page.getByText("雨夜·轻钢琴")).toBeVisible({ timeout: 10000 });
+    await page.getByText("雨夜·轻钢琴").click();
+    await expect(page.getByText(/group:rain-piano/).first()).toBeVisible({
+      timeout: 8000,
+    });
+
+    // 总线混音按作品存：拖环境总线，播放器设置里要留下同一条值
+    const ambience = page.getByRole("slider", { name: "环境总线音量" });
+    await expect(ambience).toBeVisible({ timeout: 8000 });
+    await ambience.fill("0.25");
+    const storedMix = await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) =>
+        k.startsWith("axiforge:player-settings:"),
+      );
+      return key ? JSON.parse(localStorage.getItem(key) ?? "{}").ambienceVolume : null;
+    });
+    expect(storedMix).toBeCloseTo(0.25, 5);
+
+    const fileInput = page.locator('input[accept="audio/*"]');
+    await fileInput.setInputFiles({
+      name: "测试铃声.mp3",
+      mimeType: "audio/mpeg",
+      buffer: readFileSync(resolve("apps/web/public/media/audio/bell.mp3")),
+    });
+    await expect(page.getByText("我的音频")).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText("测试铃声")).toBeVisible({ timeout: 8000 });
+    await page.getByText("测试铃声").click();
+    await expect(page.getByText(/assets\/.*\.mp3/).first()).toBeVisible({ timeout: 8000 });
+
+    expect(crashes, `音频插入链路上抛了未捕获异常：${crashes.join(" | ")}`).toEqual([]);
+    expect(hits, `音频插入链路发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
+  });
+});
+
+/*
+ * E68 素材库：一个面板里搜背景/音频/效果，并把素材插进当前 Beat。
+ * 官方素材全部随包直链，桌面本地库下不应该产生任何 /api/v1 请求。
+ */
+test.describe("E68 剪辑台素材库（桌面本地库）", () => {
+  test("打开素材库 → 背景分类 → 插入背景；搜索过滤可用，全程零 /api/v1", async ({
+    page,
+  }) => {
+    const hits: string[] = [];
+    page.on("request", (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.startsWith("/api/v1/")) hits.push(path);
+    });
+    const crashes: string[] = [];
+    page.on("pageerror", (e) => crashes.push(String(e).slice(0, 160)));
+
+    await page.addInitScript(DESKTOP_MARKER_INIT);
+    await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
+    await page.getByRole("button", { name: "新建剧本" }).click();
+    await page.getByPlaceholder("剧本标题").fill("素材库判据");
+    await page.getByRole("button", { name: "创建" }).click();
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 8000 });
+
+    await page.getByRole("button", { name: "素材库" }).click();
+    await expect(page.getByRole("dialog", { name: "素材库" })).toBeVisible({ timeout: 8000 });
+    await page.getByRole("button", { name: "背景", exact: true }).click();
+    await page.getByRole("button", { name: "插入" }).first().click();
+    await expect(page.getByText(/bg\s*·\s*bg:echo\//).first()).toBeVisible({
+      timeout: 8000,
+    });
+
+    await page.getByRole("button", { name: "素材库" }).click();
+    await page.getByPlaceholder("搜索立绘 / 背景 / 音频 / 效果…").fill("雨夜");
+    await expect(page.getByText("交汇港·雨夜站台")).toBeVisible({ timeout: 8000 });
+
+    // 音频分类里的环境声直接插成 @ambience，与文本写音频 id 是同一个结果
+    await page.getByRole("button", { name: "音频", exact: true }).click();
+    await page.getByPlaceholder("搜索立绘 / 背景 / 音频 / 效果…").fill("雨幕");
+    const ambienceCard = page.locator("div.rounded-xl", {
+      has: page.getByRole("heading", { name: "雨幕", exact: true }),
+    });
+    await ambienceCard.getByRole("button", { name: "插入", exact: true }).click();
+    await expect(page.getByText(/audio-amb:rain/).first()).toBeVisible({
+      timeout: 8000,
+    });
+
+    expect(crashes, `素材库抛了未捕获异常：${crashes.join(" | ")}`).toEqual([]);
+    expect(hits, `素材库发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
   });
 });

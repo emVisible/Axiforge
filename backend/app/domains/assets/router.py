@@ -72,7 +72,10 @@ async def update_scene(
     data: AssetSceneUpdate,
     db: AsyncSession = Depends(get_db),
 ):
-    scene = await AssetService(db).update_scene(scene_id, data)
+    try:
+        scene = await AssetService(db).update_scene(scene_id, data)
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
     if not scene:
         raise HTTPException(404, "Scene not found")
     return scene
@@ -80,7 +83,11 @@ async def update_scene(
 
 @editor_asset_router.delete("/scenes/{scene_id}", status_code=204)
 async def delete_scene(scene_id: UUID, db: AsyncSession = Depends(get_db)):
-    if not await AssetService(db).delete_scene(scene_id):
+    try:
+        deleted = await AssetService(db).delete_scene(scene_id)
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    if not deleted:
         raise HTTPException(404, "Scene not found")
 
 
@@ -136,7 +143,10 @@ async def update_item(
     data: AssetItemUpdate,
     db: AsyncSession = Depends(get_db),
 ):
-    item = await AssetService(db).update_item(item_id, data)
+    try:
+        item = await AssetService(db).update_item(item_id, data)
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
     if not item:
         raise HTTPException(404, "Item not found")
     return item
@@ -144,7 +154,11 @@ async def update_item(
 
 @editor_asset_router.delete("/items/{item_id}", status_code=204)
 async def delete_item(item_id: UUID, db: AsyncSession = Depends(get_db)):
-    if not await AssetService(db).delete_item(item_id):
+    try:
+        deleted = await AssetService(db).delete_item(item_id)
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    if not deleted:
         raise HTTPException(404, "Item not found")
 
 # --- from routes/upload.py ---

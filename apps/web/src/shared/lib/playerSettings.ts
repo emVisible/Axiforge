@@ -4,6 +4,7 @@ export interface PlayerSettings {
   textSpeedMs: number;
   autoDelayMs: number;
   bgmVolume: number;
+  ambienceVolume: number;
   voiceVolume: number;
   seVolume: number;
   skipRead: boolean;
@@ -13,10 +14,19 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
   textSpeedMs: 35,
   autoDelayMs: 2000,
   bgmVolume: 0.5,
+  ambienceVolume: 0.6,
   voiceVolume: 0.9,
   seVolume: 0.8,
   skipRead: false,
 };
+
+/** 四条总线；音乐/环境走循环层，音效/语音是一次性通路 */
+export const MIX_BUSES = [
+  { key: "bgmVolume", label: "音乐" },
+  { key: "ambienceVolume", label: "环境" },
+  { key: "seVolume", label: "音效" },
+  { key: "voiceVolume", label: "语音" },
+] as const satisfies readonly { key: keyof PlayerSettings; label: string }[];
 
 const KEY = (projectId: string) => `axiforge:player-settings:${projectId}`;
 

@@ -5,7 +5,7 @@ import { GitFork, MessageCircle, Play, Sparkles, TrendingUp } from "lucide-react
 import { discoverApi, type DiscoverDashboard } from "@/shared/api/creator";
 import { getImageUrl } from "@/shared/lib/imageUrl";
 import { routes } from "@/shared/lib/routes";
-import { CoverCard, LoadingSpinner } from "@/shared/components/ui";
+import { SuperCard, LoadingSpinner } from "@/shared/components/ui";
 
 export default function DiscoverGrovePanel() {
   const navigate = useNavigate();
@@ -91,7 +91,7 @@ export default function DiscoverGrovePanel() {
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             {data.trending_projects.map((p) => (
-              <CoverCard
+              <SuperCard
                 key={p.id}
                 density="compact"
                 title={p.title}

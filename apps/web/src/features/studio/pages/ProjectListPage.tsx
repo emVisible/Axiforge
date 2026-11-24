@@ -12,16 +12,10 @@ import { isLocalOnlyDeployment } from "@/shared/lib/deployment";
 import { resolveQueryState } from "@/shared/lib/queryState";
 import Shell from "@/shared/components/Shell";
 import {
-  Badge,
   Button,
-  CardGrid,
   EmptyState,
-  EntityCard,
   FilterChip,
   FilterToolbar,
-  Input,
-  Modal,
-  ModalActions,
   PageHeader,
   QueryStatePanel,
   SegmentedControl,
@@ -33,7 +27,11 @@ import { getCreatorId } from "@/shared/lib/creatorId";
 import { getStorageProvider, importProjectFromAxsp, openBinaryFile } from "@/shared/storage";
 import { PROJECT_WORKFLOW } from "@/shared/lib/workflowSteps";
 import { projectApi } from "@/shared/api/editor";
-import ProjectCard from "../components/ProjectCard";
+import { OFFICIAL_STORIES } from "@/shared/storage/officialStories";
+import { usePagedList } from "@/shared/hooks/usePagedList";
+import ProjectLibraryGrid from "../components/ProjectLibraryGrid";
+import TemplateProjectGrid from "../components/TemplateProjectGrid";
+import NewProjectDialog from "../components/NewProjectDialog";
 
 const MECHANISMS = [
   "日常校园",
@@ -59,7 +57,6 @@ export default function ProjectListPage() {
   const [filterMechanism, setFilterMechanism] = useState("");
   const [filterGenre, setFilterGenre] = useState("");
   const [showCreate, setShowCreate] = useState(false);
-  const [title, setTitle] = useState("");
   /** 写侧失败的可读原因（创建/删除共用；桌面上的本地库故障必须看得见） */
   const [opError, setOpError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -79,10 +76,7 @@ export default function ProjectListPage() {
 
   useEffect(() => {
     if (tab !== "template") return;
-    projectApi
-      .listTemplates({ limit: 50 })
-      .then(setTemplates)
-      .catch(() => setTemplates([]));
+    projectApi.listTemplates({ limit: 50 }).then(setTemplates).catch(() => setTemplates([]));
   }, [tab]);
 
   const handleFork = async (id: string) => {
@@ -95,9 +89,7 @@ export default function ProjectListPage() {
     }
   };
 
-  const allTags = [
-    ...new Set((projects || []).flatMap((p) => p.theme_tags)),
-  ].sort();
+  const allTags = [...new Set((projects || []).flatMap((p) => p.theme_tags))].sort();
 
   const filtered = (projects || []).filter((p) => {
     if (
@@ -118,21 +110,34 @@ export default function ProjectListPage() {
   });
 
   const hasFilters = filterTags.length > 0 || filterMechanism || filterGenre;
+  const officialStories = OFFICIAL_STORIES.filter(
+    (story) =>
+      !debouncedSearch ||
+      story.title.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      story.description.toLowerCase().includes(debouncedSearch.toLowerCase()),
+  );
+  const paged = usePagedList(filtered, 9);
   /** 四态互斥：错误不得显示成「还没有剧本」（判定与用例见 shared/lib/queryState.ts） */
-  const state = resolveQueryState({ isLoading, error, count: filtered.length });
+  const state = resolveQueryState({
+    isLoading,
+    error,
+    count: filtered.length + officialStories.length,
+  });
   const filterCount = [filterTags.length, filterMechanism, filterGenre].filter(
     Boolean,
   ).length;
 
-  const handleCreate = async () => {
-    if (!title.trim()) return;
+  useEffect(() => {
+    paged.setPage(1);
+  }, [debouncedSearch, filterTags, filterMechanism, filterGenre, filterMeta]);
+
+  const handleCreate = async (title: string) => {
     try {
       const project = await createProject.mutateAsync({
-        title: title.trim(),
+        title,
         author_id: getCreatorId(),
       });
       setShowCreate(false);
-      setTitle("");
       setOpError(null);
       navigate(`/studio/projects/${project.id}`);
     } catch (e) {
@@ -148,7 +153,11 @@ export default function ProjectListPage() {
     <Shell>
       <PageHeader
         title="剧本"
-        description="创建和管理叙事剧本"
+        description={
+          projects
+            ? `${filtered.length} 部我的剧本 · ${officialStories.length} 部官方`
+            : "创建和管理叙事剧本"
+        }
         action={
           <div className="flex items-center gap-2">
             <DiscoverBrowseLink tab="projects" />
@@ -289,34 +298,13 @@ export default function ProjectListPage() {
         )}
       </FilterToolbar>
 
-      <Modal
+      <NewProjectDialog
         open={showCreate}
         onClose={() => setShowCreate(false)}
-        title="新建剧本"
-        description="为你的叙事世界取一个名字"
-        footer={
-          <ModalActions
-            onCancel={() => setShowCreate(false)}
-            onConfirm={handleCreate}
-            confirmLabel={createProject.isPending ? "创建中..." : "创建"}
-            loading={createProject.isPending}
-            disabled={!title.trim()}
-          />
-        }
-      >
-        <Input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && title.trim() && handleCreate()}
-          placeholder="剧本标题"
-          autoFocus
-        />
-        {opError && (
-          <p role="alert" className="mt-2 text-sm text-danger">
-            {opError}
-          </p>
-        )}
-      </Modal>
+        onCreate={handleCreate}
+        pending={createProject.isPending}
+        error={opError}
+      />
 
       {opError && !showCreate && (
         <p role="alert" className="mb-3 text-sm text-danger">
@@ -334,35 +322,11 @@ export default function ProjectListPage() {
             <WorkflowGuide steps={PROJECT_WORKFLOW} compact className="max-w-2xl" />
           </EmptyState>
         ) : (
-          <CardGrid>
-            {templates.map((p) => (
-              <EntityCard
-                key={p.id}
-                to={`/studio/projects/${p.id}`}
-                title={p.title}
-                description={p.description || "暂无描述"}
-                badges={
-                  <Badge variant="amber" size="sm">
-                    模板
-                  </Badge>
-                }
-                footer={
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    loading={forkingId === p.id}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      handleFork(p.id);
-                    }}
-                  >
-                    {forkingId === p.id ? "创建中..." : "以此创建"}
-                  </Button>
-                }
-              />
-            ))}
-          </CardGrid>
+          <TemplateProjectGrid
+            templates={templates}
+            forkingId={forkingId}
+            onFork={handleFork}
+          />
         )
       ) : (
         <QueryStatePanel
@@ -385,21 +349,22 @@ export default function ProjectListPage() {
             </EmptyState>
           }
         >
-          <CardGrid>
-            {filtered.map((proj) => (
-              <ProjectCard
-                key={proj.id}
-                project={proj}
-                onDelete={() => {
-                  if (!confirm("删除？")) return;
-                  setOpError(null);
-                  deleteProject.mutate(proj.id, {
-                    onError: (e) => setOpError(e instanceof Error ? e.message : String(e)),
-                  });
-                }}
-              />
-            ))}
-          </CardGrid>
+          <ProjectLibraryGrid
+            projects={paged.pageItems}
+            officialStories={officialStories}
+            page={paged.page}
+            pageCount={paged.pageCount}
+            total={paged.total}
+            onPageChange={paged.setPage}
+            onOpenError={setOpError}
+            onDelete={(id) => {
+              if (!confirm("删除？")) return;
+              setOpError(null);
+              deleteProject.mutate(id, {
+                onError: (e) => setOpError(e instanceof Error ? e.message : String(e)),
+              });
+            }}
+          />
         </QueryStatePanel>
       )}
     </Shell>

@@ -30,23 +30,31 @@ export default function Modal({
   size = "md",
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  /**
+   * `onClose` 每次渲染都是一个新的箭头函数。把它放进 effect 依赖，effect 就会在
+   * **每一次键入**后重跑，而它里面那句 `dialogRef.current?.focus()` 会把焦点从输入框
+   * 抢到 dialog 上——症状是「新建剧本」标题只能打进第一个字符（实测输入 "test" 只剩 "t"）。
+   * 用 ref 存最新回调，effect 只跟 `open` 走：打开时聚焦一次，之后不再碰焦点。
+   */
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKey);
     dialogRef.current?.focus();
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div
-        className="fixed inset-0 bg-ink/40 backdrop-blur-sm"
+        className="animate-overlay-in fixed inset-0 bg-ink/40 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden
       />
@@ -57,7 +65,7 @@ export default function Modal({
         aria-labelledby="modal-title"
         tabIndex={-1}
         className={cn(
-          "relative flex max-h-[min(85vh,calc(100dvh-2rem))] w-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl animate-fade-in",
+          "relative flex max-h-[min(85vh,calc(100dvh-2rem))] w-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl animate-modal-in",
           sizeClasses[size],
         )}
       >
@@ -73,7 +81,7 @@ export default function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-panel hover:text-ink"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-panel hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
             aria-label="关闭"
             >
             <X className="h-4 w-4" strokeWidth={1.75} />

@@ -104,10 +104,8 @@ const speakerOf = (i: unknown): string | undefined =>
   isRecord(i) ? ((i.speaker as string | undefined) ?? undefined) : undefined;
 
 /**
- * 指令归一化：对齐 Python pydantic 语义——
- * ① 只保留该 op 的已知字段（多余字段被 pydantic 剥离）
- * ② 可选字段缺失时补 null
- * 金样本逐字段一致的根基。
+ * 指令归一化：对齐 Python pydantic 语义——只保留该 op 的已知字段
+ * （多余字段被 pydantic 剥离），可选字段缺失时补 null。金样本逐字段一致的根基。
  */
 const INSTRUCTION_FIELDS: Record<string, string[]> = {
   say: ["op", "characterId", "speaker", "text", "voice", "rich"],
@@ -115,8 +113,9 @@ const INSTRUCTION_FIELDS: Record<string, string[]> = {
   show: ["op", "characterId", "expression", "position", "transition"],
   hide: ["op", "characterId", "transition"],
   move: ["op", "characterId", "position", "ms"],
-  bg: ["op", "image", "transition"],
+  bg: ["op", "image", "layer", "transition"],
   bgm: ["op", "track", "fadeMs", "loop"],
+  ambience: ["op", "track", "volume"],
   se: ["op", "sound"],
   voice: ["op", "sound"],
   camera: ["op", "action", "scale", "x", "y", "intensity", "ms"],

@@ -41,7 +41,6 @@ export function useCutLayout() {
         return {
           ...p,
           focusMode: true,
-          sidebarRail: true,
           outlinerCollapsed: false,
           inspectorCollapsed: false,
           timelineCollapsed: false,
@@ -50,7 +49,6 @@ export function useCutLayout() {
       return {
         ...p,
         focusMode: false,
-        sidebarRail: false,
       };
     });
   }, []);

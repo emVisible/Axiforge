@@ -330,7 +330,7 @@ const TimelineShell = forwardRef<TimelineShellHandle, TimelineShellProps>(
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1">
+        <div /* 纵向由外层统一滚：轨道头与轨道区一起走，各自滚会错位 */ className="flex min-h-0 flex-1 overflow-y-auto">
           <div
             className="flex shrink-0 flex-col border-r border-border bg-surface"
             style={{ width: HEADER_W }}
@@ -368,7 +368,7 @@ const TimelineShell = forwardRef<TimelineShellHandle, TimelineShellProps>(
 
           <div
             ref={scrollRef}
-            className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
+            className="relative min-w-0 flex-1 overflow-x-auto overflow-y-visible"
             onDragOver={(e) => {
               if (e.dataTransfer.types.includes("application/axiforge/sprite")) {
                 e.preventDefault();
@@ -429,7 +429,7 @@ const TimelineShell = forwardRef<TimelineShellHandle, TimelineShellProps>(
 
               {script.length === 0 ? (
                 <div className="flex items-center justify-center py-10 text-xs text-ink-faint">
-                  在右侧检查器「演出」标签中添加指令
+                  用上方「插入」添加对白 / 旁白 / 选项，或从素材库拖入立绘
                 </div>
               ) : (
                 <>

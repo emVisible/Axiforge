@@ -10,8 +10,8 @@ import {
   CardGrid,
   EmptyState,
   ErrorDisplay,
-  EntityCard,
-  EntityIcon,
+  CardIcon,
+  SuperCard,
   LoadingSpinner,
   WorkflowGuide,
 } from "@/shared/components/ui";
@@ -111,15 +111,15 @@ export default function DiscoverScenesTab({ search }: DiscoverScenesTabProps) {
           <p className="mb-3 text-xs text-ink-faint">共 {total} 个场景</p>
           <CardGrid stagger density="compact">
             {items.map((scene) => (
-              <EntityCard
+              <SuperCard
                 key={scene.id}
                 to={routes.discoverScene(scene.id)}
                 title={scene.name}
                 description={scene.description || scene.world_setting || "暂无描述"}
                 leading={
-                  <EntityIcon>
+                  <CardIcon>
                     <MapPin className="h-5 w-5" strokeWidth={1.75} />
-                  </EntityIcon>
+                  </CardIcon>
                 }
                 badges={
                   <>

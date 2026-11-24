@@ -94,6 +94,24 @@ async def init_db():
                 "ALTER TABLE projects ADD COLUMN IF NOT EXISTS fork_from UUID"
             )
         )
+        for table in ("characters", "asset_scenes", "asset_items"):
+            await conn.execute(
+                text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS catalog_key VARCHAR(128)")
+            )
+            await conn.execute(
+                text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS catalog_version VARCHAR(32)")
+            )
+            await conn.execute(
+                text(
+                    f"CREATE UNIQUE INDEX IF NOT EXISTS uq_{table}_catalog_key "
+                    f"ON {table} (catalog_key)"
+                )
+            )
+        await conn.execute(
+            text(
+                "ALTER TABLE asset_scenes ADD COLUMN IF NOT EXISTS states JSONB DEFAULT '[]'::jsonb"
+            )
+        )
         # ADR-017: 节点独立于场景
         await conn.execute(
             text(

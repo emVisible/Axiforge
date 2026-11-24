@@ -1,12 +1,12 @@
-import { Badge, EntityCard } from "@/shared/components/ui";
+import { ScrollText } from "lucide-react";
+
+import { Badge, CardIcon, SuperCard } from "@/shared/components/ui";
+import { getImageUrl } from "@/shared/lib/imageUrl";
 import type { ProjectResponse } from "@/shared/types/project";
 
 /**
  * 剧本列表的卡片：纯展示，字段口径与传输态 `ProjectResponse` 一致。
- *
- * 从 `ProjectListPage` 外提是行数棘轮（G1）的处方——该页越过基线时不在文件内继续堆，
- * 按域把展示件提成协作模块。这里没有任何行为改变，只是把「怎么显示一个工程」
- * 从「工程列表页的状态机」里分出去。
+ * 卡片结构由 `SuperCard` 统一，封面可选；没有封面时用图标底座保持行高稳定。
  */
 export default function ProjectCard({
   project,
@@ -15,12 +15,32 @@ export default function ProjectCard({
   project: ProjectResponse;
   onDelete: () => void;
 }) {
+  const cover = getImageUrl(project.cover_image);
   return (
-    <EntityCard
+    <SuperCard
       to={`/studio/projects/${project.id}`}
+      onDelete={onDelete}
+      cover={
+        cover ? (
+          <img
+            src={cover}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="h-full w-full object-cover"
+          />
+        ) : undefined
+      }
+      leading={
+        cover ? undefined : (
+          <CardIcon>
+            <ScrollText className="h-5 w-5" strokeWidth={1.75} />
+          </CardIcon>
+        )
+      }
       title={project.title}
       description={project.description || "暂无描述"}
-      onDelete={onDelete}
       badges={
         <>
           {project.is_meta && (

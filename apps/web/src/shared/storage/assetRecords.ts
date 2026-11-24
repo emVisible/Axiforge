@@ -25,6 +25,8 @@ export function storedItemToResponse(i: StoredAssetItem): AssetItemResponse {
     image_path: i.imagePath,
     author_id: i.authorId ?? "",
     is_public: i.isPublic,
+    catalog_key: i.catalogKey ?? null,
+    catalog_version: i.catalogVersion ?? null,
     view_count: 0,
     created_at: i.updatedAt,
     updated_at: i.updatedAt,
@@ -43,6 +45,12 @@ export function storedSceneToResponse(s: StoredAssetScene): AssetSceneResponse {
     rules: s.rules,
     tags: [...s.tags],
     node_templates: [...s.nodeTemplates],
+    states: (s.states ?? []).map((state) => ({
+      key: state.key,
+      name: state.name,
+      image_path: state.imagePath,
+      ...(state.description ? { description: state.description } : {}),
+    })),
     image_path: s.imagePath,
     author_id: s.authorId ?? "",
     is_public: s.isPublic,
@@ -51,5 +59,7 @@ export function storedSceneToResponse(s: StoredAssetScene): AssetSceneResponse {
     fork_from_id: null,
     created_at: s.updatedAt,
     updated_at: s.updatedAt,
+    catalog_key: s.catalogKey ?? null,
+    catalog_version: s.catalogVersion ?? null,
   };
 }

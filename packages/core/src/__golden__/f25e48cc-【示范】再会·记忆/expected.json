@@ -141,7 +141,8 @@
         {
           "op": "bg",
           "image": "cafe_day",
-          "transition": null
+          "transition": null,
+          "layer": null
         },
         {
           "op": "narration",

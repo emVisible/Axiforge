@@ -60,7 +60,8 @@
         {
           "op": "bg",
           "image": "deck_sunset",
-          "transition": null
+          "transition": null,
+          "layer": null
         },
         {
           "op": "bgm",

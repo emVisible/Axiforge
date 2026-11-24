@@ -148,7 +148,7 @@ export interface CameraInstruction {
 }
 
 /** 画面转场特效（v1.3） */
-export type TransitionKind = "fade" | "dissolve" | "wipe" | "cut";
+export type TransitionKind = "fade" | "dissolve" | "wipe" | "iris" | "cut";
 export interface TransitionInstruction {
   op: "transition";
   kind: TransitionKind;
@@ -156,7 +156,7 @@ export interface TransitionInstruction {
 }
 
 /** 全屏氛围特效（v1.3） */
-export type FxKind = "flash" | "rain" | "snow" | "sakura" | "none";
+export type FxKind = "flash" | "flash_black" | "letterbox" | "rain" | "snow" | "sakura" | "none";
 export interface FxInstruction {
   op: "fx";
   effect: FxKind;
@@ -171,10 +171,14 @@ export interface VoiceInstruction {
 }
 
 /** 切换背景 */
+export type BgLayer = "back" | "mid" | "front" | "cg";
+
 export interface BgInstruction {
   op: "bg";
   /** 背景资产 id 或 URL */
   image: string;
+  /** 图层：默认 back；mid/front 用于分层场景，cg 用于事件图覆盖 */
+  layer?: BgLayer | null;
   transition?: string | null;
 }
 
@@ -185,6 +189,15 @@ export interface BgmInstruction {
   track: string | null;
   fadeMs?: number | null;
   loop?: boolean | null;
+}
+
+/** 独立环境声层：与 BGM 并行循环，走环境总线 */
+export interface AmbienceInstruction {
+  op: "ambience";
+  /** 环境声资产 id 或 URL；null 表示停止 */
+  track: string | null;
+  /** 相对音量 0..1；缺省按总线 */
+  volume?: number | null;
 }
 
 /** 音效 */
@@ -223,6 +236,7 @@ export type Instruction =
   | MoveInstruction
   | BgInstruction
   | BgmInstruction
+  | AmbienceInstruction
   | SeInstruction
   | VoiceInstruction
   | CameraInstruction

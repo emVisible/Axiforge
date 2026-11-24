@@ -589,8 +589,13 @@ describe("真实随包 bundle 的导出往返（用户点「导出工程」走�
   const dir = fileURLToPath(new URL("../../../apps/web/public/seeds", import.meta.url));
   const seeds = readdirSync(dir).filter((n) => n.endsWith(".axsp")).sort();
 
-  it("三份示范作都在（目录为空就是假绿）", () => {
-    expect(seeds).toHaveLength(3);
+  it("随包工程都在（含官方教程；目录为空就是假绿）", () => {
+    expect(seeds).toEqual([
+      "showcase-1.axsp",
+      "showcase-2.axsp",
+      "showcase-3.axsp",
+      "tutorial-echo.axsp",
+    ]);
   });
 
   for (const name of seeds) {

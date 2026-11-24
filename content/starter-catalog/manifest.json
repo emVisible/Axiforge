@@ -1,0 +1,174 @@
+{
+  "version": "1.0.0",
+  "characters": [
+    {
+      "key": "character:yansha",
+      "name": "晏纱",
+      "portrait": "apps/web/public/media/characters/yansha/neutral.png",
+      "character_data": {
+        "anchor": {
+          "name": "晏纱",
+          "essence": "替别人保存记忆、却不敢打开自己那份的旧物修复师",
+          "tags": [
+            "默认角色",
+            "交汇港",
+            "记忆修复",
+            "克制温柔",
+            "RN"
+          ],
+          "summary": "旧城区的记忆保管人",
+          "theme": "记忆与告别",
+          "core_belief": "只要还有人记得，东西就没有真正消失。"
+        },
+        "contour": {
+          "appearance": "灰紫长发侧边半扎，画面左侧系深靛缎带蝴蝶结；浅紫灰眼；雾白蕾丝高领衬衫、深靛领结、灰紫高腰宽腰封垂坠 A 字中长裙、白色罗纹小腿袜与黑色玛丽珍鞋；腰侧细链挂黄铜怀表、长条铜牌与小钥匙，以及黄铜圆牌与小书 / 票夹。",
+          "age_era": "24 岁，交汇港旧城区；在近未来仍坚持复古穿着",
+          "identity": "「回声」旧唱片与旧物修复店店主 / 修复师",
+          "first_impression": "安静，像一封被反复折叠又抚平的信"
+        },
+        "demeanor": {
+          "speech_style": "语速偏慢，句子短，常用「……」起头；很少用感叹号；把请求说成陈述",
+          "habits": "说话时整理袖口或发梢；紧张时鞋尖蹭地砖缝；递东西用双手",
+          "typical_reaction": "被戳中时先沉默两秒，再轻声反问",
+          "expressiveness": "起伏很小，笑意先到眼睛再到嘴角"
+        },
+        "psyche": {
+          "desire": "被理解，被人记住真实的样子",
+          "fear": "再次被遗忘，或只是被当成某个人的替代",
+          "conflict": "她修复所有人的记忆，却把自己的过去封存；想靠近，又用礼貌保持距离",
+          "self_perception": "觉得自己像一件过时的旧物，可以被替换"
+        },
+        "trace": {
+          "background": "在交汇港旧城区长大，母亲是旧电台播音员，留下一批受潮的录音带",
+          "key_events": [
+            "三年前雨夜站台，与玩家约定再见",
+            "母亲离开后，她留下来修那批录音带",
+            "旧店失火，只抢出票夹、铜铃与钥匙"
+          ],
+          "turning_point": "玩家带着三年前的票根回到店里"
+        },
+        "bond": {
+          "attitude_to_others": "礼貌、克制，先观察后靠近；对街坊有求必应",
+          "intimate_pattern": "用「替你收着」代替「我想要」；以物寄情",
+          "hostile_pattern": "不争吵，退回礼貌的距离，句子变短",
+          "group_role": "旧城区的记忆保管人；街坊都认识她，却没人真正了解她"
+        },
+        "sprites": {
+          "full_body": "/media/characters/yansha/full_body.png",
+          "neutral": "/media/characters/yansha/neutral.png",
+          "calm": "/media/characters/yansha/calm.png",
+          "smile": "/media/characters/yansha/smile.png",
+          "shy": "/media/characters/yansha/shy.png",
+          "nervous": "/media/characters/yansha/nervous.png",
+          "relieved": "/media/characters/yansha/relieved.png",
+          "disappointed": "/media/characters/yansha/disappointed.png",
+          "sad": "/media/characters/yansha/sad.png"
+        },
+        "avatar": {
+          "source": "image",
+          "x": 50,
+          "y": 12,
+          "zoom": 1.6
+        }
+      },
+      "image_path": "/media/characters/yansha/neutral.png"
+    }
+  ],
+  "scenes": [
+    {
+      "key": "scene:echo-repair-shop",
+      "name": "回声·旧物修复店",
+      "description": "一间夹在旧城区巷道里的唱片与旧物修复店，木柜上摆着未修好的收音机和唱片；门边的黄铜铃会在有人推门时轻响。",
+      "location": "交汇港旧城区·「回声」",
+      "atmosphere": "潮湿海风、唱针的细响、暖黄台灯，以及被妥善收起的旧日记忆。",
+      "era": "近未来",
+      "world_setting": "交汇港是一座新旧并置的港口都市；「回声」替街坊修复旧物，也替他们保管不愿遗失的记忆。",
+      "rules": "旧物承载的是人的记忆而非超自然力量；修复只能让物件重新可用，不能替角色决定如何面对过去。",
+      "tags": [
+        "交汇港",
+        "旧城区",
+        "修复店",
+        "日常",
+        "记忆"
+      ],
+      "node_templates": [],
+      "states": [
+        {
+          "key": "exterior",
+          "name": "门外·雨停",
+          "image_path": "/media/scenes/echo-shop-exterior.jpg",
+          "description": "雨停后的旧城区巷口，黄铜铃挂在门上。"
+        },
+        {
+          "key": "interior",
+          "name": "店内·黄昏",
+          "image_path": "/media/scenes/echo-shop-interior.jpg",
+          "description": "唱针、台灯与一整面旧唱片墙。"
+        },
+        {
+          "key": "counter",
+          "name": "柜台·三件旧物",
+          "image_path": "/media/scenes/echo-shop-counter.jpg",
+          "description": "票根、受潮录音带与黄铜铃并排放着。"
+        },
+        {
+          "key": "harbor",
+          "name": "三年前的站台",
+          "image_path": "/media/scenes/harbor-platform-rain.jpg",
+          "description": "雨夜的交汇港站台，远处是港口灯火。"
+        }
+      ],
+      "image_path": "/media/scenes/echo-shop-interior.jpg"
+    }
+  ],
+  "items": [
+    {
+      "key": "item:water-damaged-cassette",
+      "name": "受潮的录音带",
+      "description": "晏纱母亲留下的旧电台录音带，磁带受潮、声音断续；需要修复设备和耐心，不能保证恢复全部内容。",
+      "category": "记忆载体",
+      "rarity": "稀有",
+      "mechanism_tags": [
+        "修复",
+        "记忆",
+        "声音"
+      ],
+      "effects": [
+        "提供一段不完整的旧电台录音线索"
+      ],
+      "image_path": "/media/items/cassette.png"
+    },
+    {
+      "key": "item:three-year-old-ticket",
+      "name": "三年前的港口票根",
+      "description": "一张边角磨损的港口车票，背面有两个人约定再见的日期，是玩家重新走进「回声」的凭证。",
+      "category": "纪念物",
+      "rarity": "稀有",
+      "mechanism_tags": [
+        "关系",
+        "记忆",
+        "选择"
+      ],
+      "effects": [
+        "触发晏纱对三年前约定的回应"
+      ],
+      "image_path": "/media/items/ticket.png"
+    },
+    {
+      "key": "item:brass-bell-key",
+      "name": "黄铜铃与钥匙",
+      "description": "一枚小黄铜铃、一把旧店钥匙，被晏纱仔细收在票夹旁；它们既是店铺日常的一部分，也是旧店失火后留下的物证。",
+      "category": "随身物",
+      "rarity": "普通",
+      "mechanism_tags": [
+        "店铺",
+        "旧物",
+        "记忆"
+      ],
+      "effects": [
+        "用于打开「回声」旧店的储物柜"
+      ],
+      "image_path": "/media/items/bell-key.png"
+    }
+  ]
+}

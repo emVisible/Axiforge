@@ -8,6 +8,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Table,
@@ -63,10 +64,13 @@ class Character(Base):
     content_status = Column(String(32), default="published")
     image_path = Column(String(500), nullable=True)
     fork_from = Column(UUID(as_uuid=True), nullable=True)
+    catalog_key = Column(String(128), nullable=True)
+    catalog_version = Column(String(32), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     tags = relationship("Tag", secondary=character_tags, back_populates="characters")
     view_count = Column(Integer, default=0)
+    __table_args__ = (Index("uq_characters_catalog_key", "catalog_key", unique=True),)
 
 
 class CharacterStory(Base):

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { MemoryStorageProvider } from "@axiforge/editor-core";
+import { MemoryStorageProvider, unpackAxsp } from "@axiforge/editor-core";
 import { describe, expect, it } from "vitest";
 import { exportProjectAsAxsp, importProjectFromAxsp } from "./index";
 
@@ -92,5 +92,64 @@ describe(".axsp 往返不漏字段", () => {
     expect(titleOf(copy.data.scenes, copy.data.nodes[0]?.stageId ?? null)).toBe(
       titleOf(origin.data.scenes, origin.data.nodes[0]?.stageId ?? null),
     );
+  });
+
+  it("包保留官方目录身份；导入副本按接收方 ref 可读且不继承目录身份", async () => {
+    const png = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03,
+    ]);
+    const provider = new MemoryStorageProvider();
+    const created = await provider.createProject({ title: "带立绘的工程" });
+    if (!created.ok) throw new Error("create failed");
+    const id = created.data.id;
+
+    const asset = await provider.saveAsset({ name: "yansha-front.png", mime: "image/png", bytes: png });
+    if (!asset.ok) throw new Error("asset failed");
+    const ref = asset.data.ref;
+    const character = await provider.saveCharacter({
+      id: "",
+      name: "晏纱",
+      characterData: { sprites: { neutral: ref } },
+      imagePath: ref,
+      isPublic: true,
+      authorId: "axiforge-official",
+      catalogKey: "character:yansha",
+      catalogVersion: "1.0.0",
+    });
+    if (!character.ok) throw new Error("character failed");
+    const role = await provider.addRole(id, { characterRefId: character.data.id });
+    if (!role.ok) throw new Error("role failed");
+
+    const packed = await exportProjectAsAxsp(provider, id);
+    if (!packed.ok) throw new Error(`导出失败：${packed.error.code}`);
+    const unpacked = unpackAxsp(packed.data);
+    if (!unpacked.ok) throw new Error(`解包失败：${unpacked.error.code}`);
+    expect(unpacked.data.manifest.assets).toContain(ref);
+    expect([...unpacked.data.assets[ref]!]).toEqual([...png]);
+    expect(unpacked.data.characters[0]).toMatchObject({
+      imagePath: ref,
+      catalogKey: "character:yansha",
+      catalogVersion: "1.0.0",
+      characterData: { sprites: { neutral: ref } },
+    });
+
+    const receiver = new MemoryStorageProvider();
+    const imported = await importProjectFromAxsp(receiver, packed.data);
+    if (!imported.ok) throw new Error(`导入失败：${imported.error.code}`);
+    const copy = await receiver.loadProject(imported.data.id);
+    if (!copy.ok) throw new Error("load failed");
+    const roleId = copy.data.roles[0]?.characterRefId;
+    if (!roleId) throw new Error("导入后缺角色引用");
+    const got = await receiver.getCharacter(roleId);
+    if (!got.ok) throw new Error("导入后角色读不到");
+    // 包内保留官方身份用于溯源；导入得到的是个人副本，不能占用官方目录 key
+    expect(got.data.catalogKey).toBeNull();
+    expect(got.data.catalogVersion).toBeNull();
+    expect(got.data.imagePath).toBeTruthy();
+    expect((got.data.characterData as { sprites?: Record<string, string> }).sprites?.neutral).toBe(
+      got.data.imagePath,
+    );
+    const bytes = await receiver.readAsset(got.data.imagePath!);
+    expect(bytes.ok && [...bytes.data]).toEqual([...png]);
   });
 });

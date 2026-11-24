@@ -132,7 +132,8 @@
         {
           "op": "bg",
           "image": "apartment_rain",
-          "transition": null
+          "transition": null,
+          "layer": null
         },
         {
           "op": "bgm",

@@ -172,7 +172,7 @@ export default function DiscoverCharactersTab({ search }: DiscoverCharactersTabP
         <>
           <CharacterGrid
             characters={allCharacters}
-            density="compact"
+            density="portrait"
             detailTo={(c) => routes.discoverCharacter(c.id)}
           />
           <div className="mt-6 text-center">

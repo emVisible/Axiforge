@@ -25,25 +25,31 @@ function StudioLayoutInner() {
         isImmersiveWorkspace ? "h-screen overflow-hidden" : "min-h-screen",
       )}
     >
-      <AppHeader
-        variant="auto"
-        zone="Studio"
-        showDiscoverLink
-        showDocsLink
-        showSearch
-        showVersion
-        dense={isImmersiveWorkspace}
-        leading={
-          <button
-            type="button"
-            className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-panel hover:text-ink md:hidden"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="打开导航菜单"
-          >
-            <Menu className="h-5 w-5" strokeWidth={1.75} />
-          </button>
-        }
-      />
+      {/*
+       * 沉浸工作区（工程编辑页）不挂全局 header：它的功能（返回、文档、搜索、版本）
+       * 都是"离开工作台"的动作，收进左侧栏底部更符合工作台形态——每一寸纵向空间都留给画面与时间轴。
+       */}
+      {!isImmersiveWorkspace && (
+        <AppHeader
+          variant="auto"
+          zone="Studio"
+          showDiscoverLink
+          showDocsLink
+          showSearch
+          showVersion
+          dense={isImmersiveWorkspace}
+          leading={
+            <button
+              type="button"
+              className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-panel hover:text-ink md:hidden"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="打开导航菜单"
+            >
+              <Menu className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+          }
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <StudioSidebar rail={isImmersiveWorkspace && sidebarRail} />

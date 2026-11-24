@@ -6,15 +6,19 @@ import {
   useCreateSceneAsset,
   SCENE_ASSET_KEYS,
 } from "@/shared/hooks/useAssets";
+import { useStarterScenes, useStarterFork } from "@/shared/hooks/useStarterCatalog";
+import { usePagedList } from "@/shared/hooks/usePagedList";
 import { useQueryClient } from "@tanstack/react-query";
 import DiscoverBrowseLink from "@/features/discover/components/DiscoverBrowseLink";
+import OfficialDivider from "@/shared/components/starter/OfficialDivider";
+import Pagination from "@/shared/components/Pagination";
+import SceneCard from "../components/SceneCard";
 import Shell from "@/shared/components/Shell";
 import {
   Badge,
   Button,
   CardGrid,
   EmptyState,
-  EntityCard,
   Input,
   Modal,
   ModalActions,
@@ -23,50 +27,12 @@ import {
   Textarea,
   WorkflowGuide,
 } from "@/shared/components/ui";
-import type { AssetSceneResponse } from "@/shared/types/asset";
 import { getCreatorId } from "@/shared/lib/creatorId";
+import { routes } from "@/shared/lib/routes";
 import { removeScene } from "@/shared/storage/assetPoolSaves";
+import { isOfficialCatalog } from "@/shared/storage/starterCatalogFork";
 import { SCENE_WORKFLOW } from "@/shared/lib/workflowSteps";
 import { resolveQueryState } from "@/shared/lib/queryState";
-
-function SceneCard({
-  scene,
-  onDelete,
-}: {
-  scene: AssetSceneResponse;
-  onDelete: () => void;
-}) {
-  const meta = [
-    scene.location && `地点 · ${scene.location}`,
-    scene.era && `时代 · ${scene.era}`,
-    scene.atmosphere && `氛围 · ${scene.atmosphere}`,
-    scene.ref_count ? `${scene.ref_count} 个剧本引用` : null,
-  ]
-    .filter(Boolean)
-    .join("  ");
-
-  return (
-    <EntityCard
-      to={`/studio/scenes/${scene.id}`}
-      title={scene.name}
-      description={scene.description || scene.world_setting || "暂无描述"}
-      onDelete={onDelete}
-      meta={meta || undefined}
-      badges={
-        <>
-          <Badge variant={scene.is_public ? "emerald" : "default"} size="sm">
-            {scene.is_public ? "公开" : "私有"}
-          </Badge>
-          {scene.tags.slice(0, 3).map((t) => (
-            <Badge key={t} variant="brand" size="sm">
-              {t}
-            </Badge>
-          ))}
-        </>
-      }
-    />
-  );
-}
 
 const emptyForm = {
   name: "",
@@ -88,7 +54,14 @@ export default function SceneAssetsPage() {
 
   const { data: scenes, isLoading, error } = useSceneAssets({ author_id: getCreatorId() });
   const createScene = useCreateSceneAsset();
+  const starter = useStarterScenes();
+  const { fork, forkingId } = useStarterFork("scene", routes.scene);
   const qc = useQueryClient();
+  const personalScenes = (scenes ?? []).filter(
+    (s) => !isOfficialCatalog(s.catalog_key, s.author_id),
+  );
+  const official = starter.data ?? [];
+  const paged = usePagedList(personalScenes, 12);
 
   const addTag = () => {
     const t = form.tagInput.trim();
@@ -132,7 +105,11 @@ export default function SceneAssetsPage() {
     <Shell>
       <PageHeader
         title="场景"
-        description="世界观、地理与舞台设定"
+        description={
+          scenes
+            ? `${personalScenes.length} 个我的场景 · ${official.length} 个官方`
+            : "世界观、地理与舞台设定"
+        }
         action={
           <div className="flex items-center gap-2">
             <DiscoverBrowseLink tab="scenes" />
@@ -262,7 +239,11 @@ export default function SceneAssetsPage() {
       </Modal>
 
       <QueryStatePanel
-        state={resolveQueryState({ isLoading, error, count: scenes?.length ?? 0 })}
+        state={resolveQueryState({
+          isLoading: isLoading || starter.isLoading,
+          error: error ?? starter.error,
+          count: personalScenes.length + official.length,
+        })}
         error={error}
         errorTitle="场景清单读取失败"
         onRetry={() => window.location.reload()}
@@ -273,9 +254,22 @@ export default function SceneAssetsPage() {
           </EmptyState>
         }
       >
-        <CardGrid>
-          {/* 面板保证只在 ready 态渲染到这里，但类型层面不知道，故仍用可选链 */}
-          {scenes?.map((s) => (
+        <CardGrid stagger>
+          {paged.page === 1 &&
+            official.map((s) => (
+            <SceneCard
+              key={s.id}
+              scene={s}
+              official
+              forking={forkingId === s.id}
+              onFork={() => fork(s.id)}
+              onDelete={() => undefined}
+            />
+          ))}
+          {paged.page === 1 && official.length > 0 && personalScenes.length > 0 && (
+            <OfficialDivider hint="官方只读，可查看详情或 Fork 为副本" />
+          )}
+          {paged.pageItems.map((s) => (
             <SceneCard
               key={s.id}
               scene={s}
@@ -285,6 +279,12 @@ export default function SceneAssetsPage() {
             />
           ))}
         </CardGrid>
+        <Pagination
+          page={paged.page}
+          pageCount={paged.pageCount}
+          total={paged.total}
+          onChange={paged.setPage}
+        />
       </QueryStatePanel>
     </Shell>
   );

@@ -1,7 +1,10 @@
 import {
+  BookOpen,
   LayoutDashboard,
   MapPin,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   ScrollText,
   Users,
 } from "lucide-react";
@@ -15,6 +18,7 @@ import {
 import { routes } from "@/shared/lib/routes";
 import { isLocalOnlyDeployment } from "@/shared/lib/deployment";
 import { cn } from "@/shared/components/ui";
+import { useStudioChrome } from "@/features/studio/layouts/StudioChromeContext";
 
 /** Cursor-style flat groups; all primary labels are two characters. */
 const OVERVIEW_ITEM: SidebarNavItem = {
@@ -43,17 +47,40 @@ export default function StudioNavContent({
 }: StudioNavContentProps) {
   // 概览是云端创作者数据面板：桌面离线态没有后端，入口直接不给（而非点进去报错）
   const localOnly = isLocalOnlyDeployment();
+  const { toggleSidebarRail } = useStudioChrome();
 
   if (rail) {
     const items = localOnly ? CREATION_ITEMS : [OVERVIEW_ITEM, ...CREATION_ITEMS];
+    /*
+     * 沉浸工作区里全局 header 不在了，它原本承载的「离开工作台」入口收到这一列底部：
+     * 文档是本地内容（不依赖后端），放这里不引入云端依赖。
+     */
     return (
       <nav
-        className={cn("flex flex-col items-center gap-0.5 py-2", className)}
+        className={cn("flex h-full flex-col items-center gap-0.5 py-2", className)}
         aria-label="侧栏导航（精简）"
       >
-        {items.map((item) => (
-          <SidebarNavLink key={item.key} item={item} iconOnly title={item.label} />
-        ))}
+        <div className="flex flex-col items-center gap-0.5">
+          {items.map((item) => (
+            <SidebarNavLink key={item.key} item={item} iconOnly title={item.label} />
+          ))}
+        </div>
+        <div className="mt-auto flex flex-col items-center gap-0.5 pb-1">
+          <SidebarNavLink
+            item={{ key: "docs", label: "文档", href: routes.docs, icon: BookOpen }}
+            iconOnly
+            title="文档与语法"
+          />
+          <button
+            type="button"
+            onClick={toggleSidebarRail}
+            title="展开侧栏"
+            aria-label="展开侧栏"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-panel hover:text-ink"
+          >
+            <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+        </div>
       </nav>
     );
   }
@@ -69,6 +96,19 @@ export default function StudioNavContent({
         {CREATION_ITEMS.map((item) => (
           <SidebarNavLink key={item.key} item={item} />
         ))}
+      </SidebarNavGroup>
+      <SidebarNavGroup label="更多">
+        <SidebarNavLink
+          item={{ key: "docs", label: "文档", href: routes.docs, icon: BookOpen }}
+        />
+        <button
+          type="button"
+          onClick={toggleSidebarRail}
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-ink-muted transition-colors hover:bg-panel hover:text-ink"
+        >
+          <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} />
+          收起侧栏
+        </button>
       </SidebarNavGroup>
     </SidebarNav>
   );

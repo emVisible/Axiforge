@@ -160,11 +160,18 @@ function parseDirectiveLine(
   return { passthrough: line };
 }
 
+const DIALOGUE_LINE = /^([^:(]+)(\([^)]*\))?\s*:\s*(.+)$/;
+
+/** 这一行会不会被解析成对白（打印旁白时必须据此补回转义，否则往返改结构） */
+export function looksLikeDialogue(text: string): boolean {
+  return DIALOGUE_LINE.test(text);
+}
+
 function parseDialogueLine(
   line: string,
   roles?: Record<string, string>,
 ): Instruction[] | null {
-  const m = line.match(/^([^:(]+)(\([^)]*\))?\s*:\s*(.+)$/);
+  const m = line.match(DIALOGUE_LINE);
   if (!m) return null;
 
   const name = m[1]!.trim();

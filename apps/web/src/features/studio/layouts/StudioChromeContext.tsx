@@ -16,7 +16,11 @@ type StudioChromeContextValue = {
 const StudioChromeContext = createContext<StudioChromeContextValue | null>(null);
 
 export function StudioChromeProvider({ children }: { children: ReactNode }) {
-  const [sidebarRail, setSidebarRail] = useState(false);
+  /**
+   * 沉浸工作区（工程编辑页）默认收成图标栏：那里每一寸横向空间都该让给画面与时间轴。
+   * 非沉浸页不用这个值（`StudioSidebar` 只在沉浸态读它），所以改默认值不影响列表页。
+   */
+  const [sidebarRail, setSidebarRail] = useState(true);
   const toggleSidebarRail = useCallback(
     () => setSidebarRail((v) => !v),
     [],

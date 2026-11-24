@@ -8,7 +8,7 @@
 import { characterApi } from "@/shared/api/characters";
 import type { StorageResult, StoredCharacter, VisibilityScope } from "@axiforge/editor-core";
 import { filterByVisibility, ok } from "@axiforge/editor-core";
-import { fail, toStoredCharacter } from "./httpDomains";
+import { fail } from "./httpDomains";
 
 /**
  * 范围取数：我的走 listUser，公开走 listPublic（带 search），
@@ -43,6 +43,15 @@ export async function httpListCharacters(
   }
 }
 
+export async function httpDeleteCharacter(id: string): Promise<StorageResult<void>> {
+  try {
+    await characterApi.delete(id);
+    return ok(undefined);
+  } catch (e) {
+    return fail(e, "character", id);
+  }
+}
+
 export async function httpGetCharacter(id: string): Promise<StorageResult<StoredCharacter>> {
   try {
     return ok(toStoredCharacter(await characterApi.get(id)));
@@ -74,4 +83,27 @@ export async function httpSaveCharacter(
   } catch (e) {
     return fail(e, "character", character.id || "(new)");
   }
+}
+
+/** 传输态 Character → 存储态 StoredCharacter（字段显式映射，缺省即声明缺省） */
+function toStoredCharacter(c: {
+  id: string | number;
+  name: string;
+  character_data?: unknown;
+  image_path?: string | null;
+  author_id?: string | null;
+  is_public?: boolean | null;
+  catalog_key?: string | null;
+  catalog_version?: string | null;
+}): StoredCharacter {
+  return {
+    id: String(c.id),
+    name: c.name,
+    characterData: (c.character_data ?? {}) as Record<string, unknown>,
+    imagePath: c.image_path ?? null,
+    isPublic: c.is_public ?? false,
+    authorId: c.author_id ?? null,
+    catalogKey: c.catalog_key ?? null,
+    catalogVersion: c.catalog_version ?? null,
+  };
 }

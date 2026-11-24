@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { remapNodeIds } from "./axsp";
-import type { StoredEdge, StoredNode } from "./storage/records";
+import type { ProjectBundle, StoredEdge, StoredNode } from "./storage/records";
 import type { StorageProvider } from "./storage/types";
 import { SqlJsBackend } from "./storage/sqlite/sqljs.backend";
 import { SqliteStorageProvider } from "./storage/sqlite/sqliteProvider";
@@ -141,5 +141,47 @@ describe(".axsp 二次导入的 id 冲突", () => {
       snapshot.nodes.map((n: Record<string, unknown>) => ({ ...n, id: "" })),
     );
     expect(out.axsSource).toBe(snapshot.axsSource);
+  });
+
+  it("choice 的 to 与 legacy choices.target_node_id 跟着节点身份一起换", () => {
+    const bundle = {
+      meta: {
+        id: "remap-choice", title: "分支样本", updatedAt: "", isPublic: false,
+        description: "", coverImage: null, themeTags: [], mechanism: null, genre: null,
+        isMeta: false, worldSetting: null, rules: null,
+      },
+      axsSource: null,
+      nodes: [
+        {
+          id: "n-a", stageId: null, editorData: {},
+          narrativeData: {
+            title: "甲拍",
+            script: [{ op: "choice", options: [{ label: "去乙", to: "n-b" }] }],
+            choices: [{ label: "去乙", target_node_id: "n-b" }],
+          },
+          sortOrder: 0,
+        },
+        {
+          id: "n-b", stageId: null, editorData: {},
+          narrativeData: { title: "乙拍", script: [{ op: "narration", text: "到了" }] },
+          sortOrder: 1,
+        },
+      ],
+      edges: [],
+      scenes: [],
+      roles: [],
+      assetRefs: [],
+    } satisfies ProjectBundle;
+
+    const out = remapNodeIds(bundle);
+    const newNodeB = out.nodes[1]!.id;
+    expect(newNodeB).not.toBe("n-b");
+    const script = out.nodes[0]!.narrativeData.script as {
+      op: string;
+      options: { to: string | null }[];
+    }[];
+    expect(script[0]!.options[0]!.to).toBe(newNodeB);
+    const legacy = out.nodes[0]!.narrativeData.choices as { target_node_id: string }[];
+    expect(legacy[0]!.target_node_id).toBe(newNodeB);
   });
 });

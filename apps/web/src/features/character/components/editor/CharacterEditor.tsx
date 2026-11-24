@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 import {
   Anchor,
   Brain,
@@ -33,6 +33,7 @@ interface CharacterEditorProps {
   onImageChange?: (path: string) => void;
   isPublic?: boolean;
   onPublicChange?: (v: boolean) => void;
+  initialLayer?: string | null;
 }
 
 export default function CharacterEditor({
@@ -40,9 +41,15 @@ export default function CharacterEditor({
   onImageChange,
   isPublic,
   onPublicChange,
+  initialLayer = "anchor",
 }: CharacterEditorProps) {
   const { draft } = useEditorStore();
-  const [expandedLayer, setExpandedLayer] = useState<string | null>("anchor");
+  const [expandedLayer, setExpandedLayer] = useState<string | null>(initialLayer);
+  useEffect(() => {
+    if (initialLayer === "sprites") {
+      document.getElementById("character-sprites")?.scrollIntoView({ block: "start" });
+    }
+  }, [initialLayer]);
   if (!draft) return null;
 
   const layers: LayerConfig[] = useMemo(
@@ -213,6 +220,7 @@ export default function CharacterEditor({
         const count = Object.keys((draft as any).sprites || {}).length;
         return (
           <div
+            id="character-sprites"
             className={`border-2 rounded-xl transition-colors duration-200 ${
               isExpanded
                 ? "border-sky-400/40 bg-sky-500/10 overflow-visible"
@@ -245,7 +253,7 @@ export default function CharacterEditor({
             {isExpanded && (
               <div className="px-5 pb-5">
                 <div className="border-t border-border pt-5">
-                  <SpriteEditor />
+                  <SpriteEditor imagePath={imagePath} />
                 </div>
               </div>
             )}

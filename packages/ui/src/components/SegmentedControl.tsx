@@ -42,7 +42,7 @@ export default function SegmentedControl<T extends string>({
             aria-selected={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative inline-flex min-w-[3.25rem] shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors duration-200",
+              "relative inline-flex min-w-[3.25rem] shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-[color,background-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 active:scale-[0.98]",
               btnSize,
               active
                 ? "bg-panel-raised text-ink shadow-sm"

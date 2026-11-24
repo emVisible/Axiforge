@@ -1,24 +1,18 @@
-import { useState, type ComponentType } from "react";
+import { useState } from "react";
 import { copyText } from "@/shared/lib/clipboard";
-import { getImageUrl } from "@/shared/lib/imageUrl";
 import { useParams, useNavigate, Link } from "react-router";
 import {
-  Anchor,
-  Brain,
-  Drama,
   Copy,
   Download,
   Eye,
   GitFork,
   Globe,
   History,
-  Link2,
+  ImageIcon,
   Lock,
   Pencil,
-  ScrollText,
   Share2,
   Trash2,
-  UserRound,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -38,6 +32,8 @@ import type { CharacterData } from "@/shared/types/character";
 import { Skeleton } from "@/shared/components/ui";
 import StoryList from "@/features/character/components/StoryList";
 import CreateStoryDialog from "@/features/character/components/CreateStoryDialog";
+import CharacterSpriteGallery from "@/features/character/components/CharacterSpriteGallery";
+import CharacterAvatar from "@/features/character/components/CharacterAvatar";
 import VersionPanel from "@/features/character/components/VersionPanel";
 import { type CharacterTabKey, visibleCharacterTabs } from "@/features/character/lib/characterTabs";
 import { versionApi } from "@/shared/api/versions";
@@ -45,85 +41,7 @@ import { buildCharacterExport } from "@/shared/storage/characterExport";
 import { saveBinaryFile } from "@/shared/storage";
 import { routes } from "@/shared/lib/routes";
 import { isLocalOnlyDeployment } from "@/shared/lib/deployment";
-
-const layerTabs: {
-  key: string;
-  label: string;
-  Icon: ComponentType<{ className?: string; strokeWidth?: number }>;
-  color: string;
-}[] = [
-  {
-    key: "anchor",
-    label: "锚点",
-    Icon: Anchor,
-    color: "bg-brand-muted text-brand border-border",
-  },
-  {
-    key: "psyche",
-    label: "内心",
-    Icon: Brain,
-    color: "bg-danger/10 text-danger border-danger/25",
-  },
-  {
-    key: "contour",
-    label: "轮廓",
-    Icon: UserRound,
-    color: "bg-panel text-ink border-border",
-  },
-  {
-    key: "demeanor",
-    label: "举止",
-    Icon: Drama,
-    color: "bg-accent-soft/10 text-accent-soft border-accent-soft/25",
-  },
-  {
-    key: "trace",
-    label: "轨迹",
-    Icon: ScrollText,
-    color: "bg-accent/10 text-accent border-accent/25",
-  },
-  {
-    key: "bond",
-    label: "羁绊",
-    Icon: Link2,
-    color: "bg-surface-raised text-ink-muted border-border-strong",
-  },
-];
-
-const fieldLabels: Record<string, Record<string, string>> = {
-  contour: {
-    appearance: "外貌",
-    age_era: "年龄/时代",
-    identity: "身份",
-    first_impression: "第一印象",
-  },
-  demeanor: {
-    speech_style: "说话方式",
-    habits: "习惯",
-    typical_reaction: "常见反应",
-    expressiveness: "情绪外露",
-  },
-  psyche: {
-    desire: "深层欲望",
-    fear: "核心恐惧",
-    conflict: "内在矛盾",
-    self_perception: "自我认知",
-  },
-  anchor: {
-    name: "姓名",
-    summary: "描述",
-    essence: "概括",
-    theme: "主题",
-    core_belief: "信仰",
-  },
-  trace: { background: "出身背景", turning_point: "转折点" },
-  bond: {
-    attitude_to_others: "对他人态度",
-    intimate_pattern: "亲密关系",
-    hostile_pattern: "敌对关系",
-    group_role: "群体角色",
-  },
-};
+import { fieldLabels, layerTabs } from "@/features/character/lib/characterDetailLayers";
 
 export default function CharacterDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -204,6 +122,9 @@ export default function CharacterDetailPage() {
 
   const cd = character.character_data as CharacterData;
   const displayName = character.name || cd?.anchor?.name || "未命名";
+  const official = Boolean(
+    character.catalog_key && character.author_id === "axiforge-official",
+  );
 
   const handleDelete = async () => {
     if (!confirm("确定要删除这个角色吗？此操作不可撤销。")) return;
@@ -289,7 +210,7 @@ export default function CharacterDetailPage() {
   };
 
   return (
-    <Shell narrow>
+    <Shell variant="detail">
       <ForkDialog
         character={character}
         isOpen={isForkOpen}
@@ -317,127 +238,14 @@ export default function CharacterDetailPage() {
       </Modal>
 
       <BackLink to={routes.characters.mine}>我的角色</BackLink>
-      <div className="mb-6 rounded-2xl border border-border bg-surface p-8 group/card relative overflow-hidden">
-        <div className="absolute top-4 right-4 flex flex-col items-end gap-0.5 opacity-0 translate-x-2 group-hover/card:opacity-100 group-hover/card:translate-x-0 transition-[opacity,transform] duration-300 ease-out z-10">
-          <div className="flex items-center gap-1">
-            {!localOnly && (
-              <button
-                onClick={() => setIsVersionOpen(true)}
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
-              >
-                <History className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {versionsCount} 个版本
-              </button>
-            )}
-            <button
-              onClick={async () => {
-                const url = window.location.href;
-                                await copyText(url);
-                setCopiedLink(true);
-                setTimeout(() => setCopiedLink(false), 2000);
-              }}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-canvas hover:text-brand"
-            >
-              <Share2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-              {copiedLink ? "已复制" : "分享"}
-            </button>
-          </div>
-          <div className="h-px bg-canvas my-0.5 w-8" />
-          <Button
-            as="link"
-            to={routes.characters.edit(character.id)}
-            variant="ghost"
-            size="sm"
-            icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-          >
-            编辑
-          </Button>
-          {!localOnly && (
-            <Button
-              onClick={() => setIsForkOpen(true)}
-              variant="ghost"
-              size="sm"
-              icon={<GitFork className="h-3.5 w-3.5" strokeWidth={1.75} />}
-            >
-              Fork
-            </Button>
-          )}
-          {!localOnly && (
-            <Button
-              onClick={handleDelete}
-              variant="ghost"
-              size="sm"
-              className="text-ink-muted hover:text-red-500"
-              icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-            >
-              删除
-            </Button>
-          )}
-          <div className="h-px bg-canvas my-0.5 w-8" />
-          <div className="flex items-center gap-1">
-            <button
-              onClick={async () => {
-                if (!character) return;
-                setCopying(true);
-                setExportError(null);
-                try {
-                  const md = await buildCharacterExport(character);
-                                  await copyText(md);
-                  setCopiedText(true);
-                  setTimeout(() => setCopiedText(false), 2000);
-                } catch (e) {
-                  // 原先是空的 catch {}：复制失败时连一句「没复制上」都不说
-                  setExportError(e instanceof Error ? e.message : String(e));
-                } finally {
-                  setCopying(false);
-                }
-              }}
-              disabled={copying}
-              className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-brand transition-colors py-1 px-2 rounded-lg hover:bg-canvas disabled:opacity-50"
-            >
-              {copying ? "..." : copiedText ? (
-                <>已复制</>
-              ) : (
-                <>
-                  <Copy className="h-3 w-3" strokeWidth={1.75} />
-                  设定复制
-                </>
-              )}
-            </button>
-            <button
-              onClick={handleExportMarkdown}
-              disabled={exporting}
-              className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-brand transition-colors py-1 px-2 rounded-lg hover:bg-canvas disabled:opacity-50"
-            >
-              {exporting ? "..." : (
-                <>
-                  <Download className="h-3 w-3" strokeWidth={1.75} />
-                  设定导出
-                </>
-              )}
-            </button>
-          </div>
-          {exportError && (
-            <p role="alert" className="text-xs text-danger">
-              {exportError}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-start gap-8">
-          <div className="group/img flex-shrink-0 relative">
-            {character.image_path ? (
-              <img
-                src={character.image_path}
-                alt=""
-                className="w-28 h-28 rounded-2xl object-cover shadow-lg transition-transform duration-300 group-hover/img:scale-[1.05]"
-              />
-            ) : (
-              <div className="w-28 h-28 bg-gradient-to-br from-blue-400 to-purple-500 rounded-2xl flex items-center justify-center text-white font-bold text-4xl shadow-lg shadow-purple-200 transition-transform duration-300 group-hover/img:scale-[1.05]">
-                {displayName[0]}
-              </div>
-            )}
-            {/* 浏览量角标 */}
+      <div className="mb-6 rounded-2xl border border-border bg-surface p-6 sm:p-8">
+        <div className="flex items-start gap-5 sm:gap-8">
+          <div className="group/img relative shrink-0">
+            <CharacterAvatar
+              character={character}
+              className="h-24 w-24 rounded-2xl shadow-lg transition-transform duration-300 group-hover/img:scale-[1.05] sm:h-28 sm:w-28"
+              fallbackClassName="text-4xl shadow-lg shadow-purple-200"
+            />
             <span className="absolute -top-1.5 -right-1.5 px-2 py-0.5 text-3xs bg-surface border border-border rounded-full shadow-sm text-ink-muted inline-flex items-center gap-0.5">
               <Eye className="h-3 w-3" strokeWidth={1.75} />
               {(character.view_count ?? 0) > 999
@@ -446,17 +254,18 @@ export default function CharacterDetailPage() {
             </span>
           </div>
 
-          <div className="flex-1 min-w-0 self-center">
-            <h1 className="text-2xl font-bold text-ink mb-1">
-              {displayName}
-            </h1>
+          <div className="min-w-0 flex-1 self-center">
+            <h1 className="text-2xl font-bold text-ink mb-1">{displayName}</h1>
             {cd?.anchor?.essence && (
-              <p className="text-ink-muted mb-3 line-clamp-2">
-                {cd.anchor.essence}
-              </p>
+              <p className="text-ink-muted mb-3 line-clamp-2">{cd.anchor.essence}</p>
             )}
 
             <div className="flex flex-wrap items-center gap-1.5 mb-4">
+              {official && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand/5 px-2.5 py-1 text-xs text-brand">
+                  官方 · 只读
+                </span>
+              )}
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${character.is_public ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-border bg-canvas text-ink-muted"}`}
               >
@@ -467,9 +276,7 @@ export default function CharacterDetailPage() {
                 )}
                 {character.is_public ? "公开" : "私有"}
               </span>
-              {character.tags.length > 0 && (
-                <span className="mx-1 h-4 w-px bg-border" />
-              )}
+              {character.tags.length > 0 && <span className="mx-1 h-4 w-px bg-border" />}
               {character.tags.map((tag) => (
                 <span
                   key={tag.id}
@@ -485,25 +292,12 @@ export default function CharacterDetailPage() {
               ))}
             </div>
 
-            {/* Fork 来源 + Fork 链 */}
             <div className="flex items-center gap-3 text-xs text-ink-muted flex-wrap">
               <button
                 onClick={handleCopyId}
                 className="flex items-center gap-1 text-ink-muted hover:text-brand transition-colors"
               >
-                <svg
-                  className="w-3.5 h-3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                  />
-                </svg>
+                <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
                 {copiedId ? "✓ 已复制" : copyIdFailed ? "复制失败，请手动选中" : "复制 ID"}
               </button>
               <span className="text-border">·</span>
@@ -523,16 +317,121 @@ export default function CharacterDetailPage() {
             </div>
           </div>
         </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+          {!localOnly && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<History className="h-3.5 w-3.5" strokeWidth={1.75} />}
+              onClick={() => setIsVersionOpen(true)}
+            >
+              {versionsCount} 个版本
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Share2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            onClick={async () => {
+              await copyText(window.location.href);
+              setCopiedLink(true);
+              setTimeout(() => setCopiedLink(false), 2000);
+            }}
+          >
+            {copiedLink ? "已复制链接" : "分享"}
+          </Button>
+          {!official && (
+            <Button
+              as="link"
+              to={routes.characters.edit(character.id)}
+              variant="ghost"
+              size="sm"
+              icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            >
+              编辑
+            </Button>
+          )}
+          {!official && (
+            <Button
+              as="link"
+              to={`${routes.characters.edit(character.id)}#avatar`}
+              variant="ghost"
+              size="sm"
+              icon={<ImageIcon className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            >
+              调整头像
+            </Button>
+          )}
+          {!localOnly && !official && (
+            <Button
+              onClick={() => setIsForkOpen(true)}
+              variant="ghost"
+              size="sm"
+              icon={<GitFork className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            >
+              Fork
+            </Button>
+          )}
+          {!official && (
+            <Button
+              onClick={handleDelete}
+              variant="ghost"
+              size="sm"
+              className="text-ink-muted hover:text-red-500"
+              icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            >
+              删除
+            </Button>
+          )}
+          <span className="hidden flex-1 sm:block" />
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={copying}
+            icon={<Copy className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            onClick={async () => {
+              setCopying(true);
+              setExportError(null);
+              try {
+                const md = await buildCharacterExport(character);
+                await copyText(md);
+                setCopiedText(true);
+                setTimeout(() => setCopiedText(false), 2000);
+              } catch (e) {
+                setExportError(e instanceof Error ? e.message : String(e));
+              } finally {
+                setCopying(false);
+              }
+            }}
+          >
+            {copying ? "复制中..." : copiedText ? "已复制设定" : "设定复制"}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={exporting}
+            icon={<Download className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            onClick={handleExportMarkdown}
+          >
+            {exporting ? "导出中..." : "设定导出"}
+          </Button>
+          {exportError && (
+            <p role="alert" className="w-full text-xs text-danger">
+              {exportError}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Tab */}
-      <div className="flex gap-1 mb-6 bg-canvas p-1 rounded-xl">
+      <div className="mb-6 flex gap-1 overflow-x-auto rounded-xl bg-canvas p-1">
         {visibleCharacterTabs(localOnly)
           .map(({ key, label, Icon }) => (
           <button
             key={key}
             onClick={() => setActiveTab(key)}
-            className={`flex flex-1 items-center justify-center gap-2 py-2.5 text-sm font-medium rounded-lg transition-colors duration-200 ${activeTab === key ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"}`}
+            className={`flex min-w-[5rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg py-2.5 text-sm font-medium transition-colors duration-200 ${activeTab === key ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"}`}
           >
             <Icon className="h-4 w-4" strokeWidth={1.75} />
             {label}
@@ -609,51 +508,15 @@ export default function CharacterDetailPage() {
       )}
 
       {/* 立绘 */}
-      {activeTab === "sprites" && (() => {
-        const cd = character.character_data as CharacterData;
-        const sprites = (cd?.sprites || {}) as Record<string, string>;
-        const entries = Object.entries(sprites);
-        return (
-          <div className="bg-surface rounded-2xl border border-border shadow-sm p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-ink">立绘管理</h2>
-              <Button
-                size="sm"
-                onClick={() => navigate(`/studio/characters/${character.id}/edit`)}
-              >
-                编辑立绘
-              </Button>
-            </div>
-            {entries.length === 0 ? (
-              <p className="text-sm text-ink-muted py-8 text-center">
-                暂无立绘差分。点击「编辑立绘」添加表情差分图片。
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-                {entries.map(([key, url]) => (
-                  <div
-                    key={key}
-                    className="flex flex-col items-center gap-2 rounded-xl border border-border p-3"
-                  >
-                    {url ? (
-                      <img
-                        src={getImageUrl(url) || url}
-                        alt={key}
-                        className="h-20 w-20 rounded-lg object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-canvas text-lg font-semibold text-ink-faint">
-                        {key[0]?.toUpperCase()}
-                      </div>
-                    )}
-                    <span className="text-xs font-medium text-ink-muted">{key}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })()}
+      {activeTab === "sprites" && (
+        <CharacterSpriteGallery
+          character={character}
+          onEdit={() => navigate(`/studio/characters/${character.id}/edit`)}
+          onAdjustAvatar={() =>
+            navigate(`/studio/characters/${character.id}/edit#avatar`)
+          }
+        />
+      )}
 
       <div className="mt-6 text-xs text-ink-muted/40 flex justify-between">
         <span>

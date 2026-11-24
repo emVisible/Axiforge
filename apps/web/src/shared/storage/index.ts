@@ -20,6 +20,7 @@ import { isTauriEnvironment, TauriSqlBackend } from "./tauriSqlBackend";
 import { TauriAssetStore } from "./tauriAssetStore";
 import { setLocalAssetRoot } from "./assetContext";
 import { seedDesktopIfEmpty, type SeedOutcome } from "./desktopSeed";
+import { syncStarterCatalog, type StarterCatalogSyncOutcome } from "./starterCatalog";
 import { getCreatorId } from "@/shared/lib/creatorId";
 import { importProjectFromAxsp } from "./axspImport";
 
@@ -125,9 +126,14 @@ export function bundleToResponse(b: ProjectBundle): ProjectResponse {
 /** 桌面空库首启播种：整进程一次，并发取 Provider 也只灌一遍；结果可观测 */
 let seedOnce: Promise<SeedOutcome> | null = null;
 let seedOutcome: SeedOutcome | null = null;
+let catalogSyncOutcome: StarterCatalogSyncOutcome | null = null;
 
 export function getSeedOutcome(): SeedOutcome | null {
   return seedOutcome;
+}
+
+export function getCatalogSyncOutcome(): StarterCatalogSyncOutcome | null {
+  return catalogSyncOutcome;
 }
 
 /**
@@ -176,6 +182,7 @@ export async function createStorageProvider(): Promise<StorageProvider> {
       getCreatorId(),
     );
     await provider.init();
+    catalogSyncOutcome = await syncStarterCatalog(provider);
     if (!seedOnce) seedOnce = seedDesktopIfEmpty(provider, importProjectFromAxsp);
     seedOutcome = await seedOnce;
     return provider;
@@ -242,6 +249,8 @@ export function storedCharacterToResponse(c: StoredCharacter): Character {
     fork_from: null,
     created_at: "",
     updated_at: "",
+    catalog_key: c.catalogKey ?? null,
+    catalog_version: c.catalogVersion ?? null,
     view_count: 0,
   };
 }

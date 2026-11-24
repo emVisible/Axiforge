@@ -14,7 +14,7 @@ import { isLocalOnlyDeployment } from "@/shared/lib/deployment";
 import {
   BackLink,
   CardGrid,
-  CoverCard,
+  SuperCard,
   LoadingSpinner,
 } from "@/shared/components/ui";
 
@@ -83,7 +83,7 @@ export default function DiscoverTopicPage() {
       ) : (
         <CardGrid>
           {projects.map((p) => (
-            <CoverCard
+            <SuperCard
               key={p.id}
               title={p.title}
               description={p.description || "暂无描述"}

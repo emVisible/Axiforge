@@ -7,6 +7,56 @@ import { runStoragePoolContractSuite } from "../contractPools";
 import { runStorageAuthoringContractSuite } from "../contractAuthoring";
 
 describe("SqliteStorageProvider 初始化", () => {
+  it("角色官方目录身份可读写，普通角色默认没有官方来源", async () => {
+    const backend = await SqlJsBackend.create();
+    const p = new SqliteStorageProvider(backend);
+    await p.init();
+    await p.saveCharacter({
+      id: "starter-yansha",
+      name: "晏纱",
+      characterData: {},
+      imagePath: "assets/yansha.png",
+      isPublic: true,
+      authorId: "axiforge-official",
+      catalogKey: "character:yansha",
+      catalogVersion: "1.0.0",
+    });
+    await p.saveCharacter({
+      id: "starter-yansha",
+      name: "晏纱",
+      characterData: {},
+      imagePath: "assets/yansha.png",
+      isPublic: true,
+      authorId: "axiforge-official",
+      catalogKey: "character:yansha",
+      catalogVersion: "2.0.0",
+    });
+
+    const official = await p.getCharacter("starter-yansha");
+    const absent = await p.saveCharacter({
+      id: "user-character",
+      name: "用户角色",
+      characterData: {},
+      imagePath: null,
+      isPublic: false,
+      authorId: "user-1",
+    });
+    if (!absent.ok) throw new Error("普通角色创建失败");
+    const user = await p.getCharacter("user-character");
+
+    expect(official).toMatchObject({
+      ok: true,
+      data: {
+        catalogKey: "character:yansha",
+        catalogVersion: "2.0.0",
+      },
+    });
+    expect(user).toMatchObject({
+      ok: true,
+      data: { catalogKey: null, catalogVersion: null },
+    });
+  });
+
   it("迁移幂等：重复 apply 不抛错", async () => {
     const backend = await SqlJsBackend.create();
     const p = new SqliteStorageProvider(backend);
@@ -58,8 +108,28 @@ describe("SqliteStorageProvider 初始化", () => {
         id TEXT PRIMARY KEY, name TEXT NOT NULL, character_data TEXT NOT NULL DEFAULT '{}',
         image_path TEXT, author_id TEXT
       );
+      CREATE TABLE asset_items (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL DEFAULT '日常', rarity TEXT NOT NULL DEFAULT '普通',
+        mechanism_tags TEXT NOT NULL DEFAULT '[]', effects TEXT NOT NULL DEFAULT '[]',
+        image_path TEXT, author_id TEXT, is_public INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE asset_scenes (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+        location TEXT, atmosphere TEXT, era TEXT, world_setting TEXT, rules TEXT,
+        tags TEXT NOT NULL DEFAULT '[]', node_templates TEXT NOT NULL DEFAULT '[]',
+        image_path TEXT, author_id TEXT, is_public INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
       INSERT INTO projects (id, title, is_public, created_at, updated_at)
       VALUES ('legacy-1', '旧工程', 0, '2026-09-01T00:00:00Z', '2026-09-01T00:00:00Z');
+      INSERT INTO characters (id, name, character_data)
+      VALUES ('legacy-character', '旧角色', '{}');
+      INSERT INTO asset_items (id, name, updated_at)
+      VALUES ('legacy-item', '旧道具', '2026-09-01T00:00:00Z');
+      INSERT INTO asset_scenes (id, name, updated_at)
+      VALUES ('legacy-scene', '旧场景', '2026-09-01T00:00:00Z');
     `);
 
     const p = new SqliteStorageProvider(backend);
@@ -82,6 +152,21 @@ describe("SqliteStorageProvider 初始化", () => {
       "project_asset_refs",
     ]) {
       expect(tables.some((r) => r.name === t)).toBe(true);
+    }
+
+    for (const [table, id] of [
+      ["characters", "legacy-character"],
+      ["asset_items", "legacy-item"],
+      ["asset_scenes", "legacy-scene"],
+    ] as const) {
+      const migrated = await backend.select<{
+        name: string;
+        catalog_key: string | null;
+        catalog_version: string | null;
+      }>(`SELECT name, catalog_key, catalog_version FROM ${table} WHERE id = ?`, [id]);
+      expect(migrated).toEqual([
+        { name: table === "characters" ? "旧角色" : table === "asset_items" ? "旧道具" : "旧场景", catalog_key: null, catalog_version: null },
+      ]);
     }
 
     // 旧库上直接写入四个新域：不报错才算真补齐

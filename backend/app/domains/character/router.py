@@ -85,6 +85,8 @@ async def update_character(
     service = CharacterService(db)
     try:
         character = await service.update_character(character_id, update)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not character:
@@ -95,7 +97,10 @@ async def update_character(
 @character_router.delete("/{character_id}", status_code=204)
 async def delete_character(character_id: UUID, db: AsyncSession = Depends(get_db)):
     service = CharacterService(db)
-    deleted = await service.delete_character(character_id)
+    try:
+        deleted = await service.delete_character(character_id)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     if not deleted:
         raise HTTPException(status_code=404, detail="Character not found")
 

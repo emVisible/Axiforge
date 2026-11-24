@@ -139,6 +139,9 @@ export const useUpdateCharacter = () => {
         const p = await getStorageProvider();
         const current = await p.getCharacter(id);
         if (!current.ok) throw new Error(`角色读取失败：${current.error.code}`);
+        if (current.data.catalogKey && current.data.authorId === "axiforge-official") {
+          throw new Error("官方目录条目只读，请先 Fork 再编辑");
+        }
         const merged = toStored({
           id,
           name:
@@ -171,7 +174,15 @@ export const useUpdateCharacter = () => {
 export const useDeleteCharacter = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => characterApi.delete(id),
+    mutationFn: async (id: string) => {
+      if (isTauriEnvironment()) {
+        const p = await getStorageProvider();
+        const r = await p.deleteCharacter(id);
+        if (!r.ok) throw new Error(`角色删除失败：${r.error.code}`);
+        return;
+      }
+      await characterApi.delete(id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: CHARACTER_KEYS.all });
     },

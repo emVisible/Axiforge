@@ -14,6 +14,7 @@
 
 - [Web 退役恢复手册](./WEB_SUNSET_RESTORE.md)：执行删除前的恢复锚点与退场纪律。
 - [设计资料](./design/)：基线与设计证据；应以各自目录中的说明为准。
+- [角色设定：晏纱](./design/character-yansha.md)：默认角色、看板娘、出图提示词与 AXS 接入。
 
 ## 归档
 

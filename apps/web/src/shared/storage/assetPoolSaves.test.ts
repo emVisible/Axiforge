@@ -7,9 +7,11 @@ import {
   readItems,
   readScenes,
   removeItem,
+  removeScene,
   searchImportItems,
   searchImportScenes,
   updateItem,
+  updateScene,
 } from "./assetPoolSaves";
 
 const listRemote = vi.fn().mockResolvedValue([]);
@@ -170,5 +172,33 @@ describe("远端支", () => {
     assetPoolDeps.isLocal = () => false;
     await readItems({ authorId: OWNER, category: "日常", search: "钥" });
     expect(listRemote).toHaveBeenCalledWith({ author_id: OWNER, category: "日常", search: "钥" });
+  });
+});
+
+describe("官方目录写保护（本地支）", () => {
+  it("官方道具/场景的更新与删除都被拒绝，个人条目不受影响", async () => {
+    const item = await provider.saveItem({
+      id: "", name: "受潮的录音带", description: "", category: "记忆载体", rarity: "稀有",
+      mechanismTags: [], effects: [], imagePath: null, isPublic: true,
+      authorId: "axiforge-official", updatedAt: "",
+      catalogKey: "item:water-damaged-cassette", catalogVersion: "1.0.0",
+    });
+    const scene = await provider.saveScene({
+      id: "", name: "回声", description: "", location: null, atmosphere: null, era: null,
+      worldSetting: null, rules: null, tags: [], nodeTemplates: [], imagePath: null,
+      isPublic: true, authorId: "axiforge-official", updatedAt: "",
+      catalogKey: "scene:echo-repair-shop", catalogVersion: "1.0.0",
+    });
+    if (!item.ok || !scene.ok) throw new Error("seed failed");
+
+    await expect(updateItem(item.data.id, { name: "被改写" }, OWNER)).rejects.toThrow("只读");
+    await expect(removeItem(item.data.id)).rejects.toThrow("只读");
+    await expect(updateScene(scene.data.id, { name: "被改写" }, OWNER)).rejects.toThrow("只读");
+    await expect(removeScene(scene.data.id)).rejects.toThrow("只读");
+
+    const items = await readItems({ authorId: OWNER });
+    const scenes = await readScenes({ authorId: OWNER });
+    expect(items.find((r) => r.id === item.data.id)?.name).toBe("受潮的录音带");
+    expect(scenes.find((r) => r.id === scene.data.id)?.name).toBe("回声");
   });
 });

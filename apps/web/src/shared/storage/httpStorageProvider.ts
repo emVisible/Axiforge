@@ -43,6 +43,7 @@ import {
   toStoredProjectScene,
 } from "./httpProjectScenes";
 import { httpAddAssetRef, httpRemoveAssetRef } from "./httpAssetRefs";
+import { httpDeleteCharacter } from "./httpCharacters";
 import {
   httpGetCharacter,
   httpListCharacters,
@@ -251,6 +252,10 @@ export class HttpStorageProvider implements StorageProvider {
 
   saveCharacter(character: StoredCharacter): Promise<StorageResult<{ id: string }>> {
     return httpSaveCharacter(character, this.creatorId);
+  }
+
+  deleteCharacter(id: string): Promise<StorageResult<void>> {
+    return httpDeleteCharacter(id);
   }
 
   /** 素材走服务端上传口（web 冻结线行为）：ref = 服务端返回的 /uploads/... 绝对路径 */

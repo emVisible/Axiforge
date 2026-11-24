@@ -22,9 +22,24 @@ export function resolveRole(name: string, roles?: Record<string, string>): strin
   return roles?.[name] ?? name;
 }
 
-const TRANSITION_KINDS: readonly TransitionKind[] = ["fade", "dissolve", "wipe", "cut"];
-const FX_KINDS: readonly FxKind[] = ["flash", "rain", "snow", "sakura", "none"];
+const TRANSITION_KINDS: readonly TransitionKind[] = [
+  "fade",
+  "dissolve",
+  "wipe",
+  "iris",
+  "cut",
+];
+const FX_KINDS: readonly FxKind[] = [
+  "flash",
+  "flash_black",
+  "letterbox",
+  "rain",
+  "snow",
+  "sakura",
+  "none",
+];
 const CAMERA_ACTIONS: readonly CameraAction[] = ["zoom", "pan", "shake", "reset"];
+const BG_LAYERS = ["back", "mid", "front", "cg"] as const;
 
 function warnUnknownToken(
   list: readonly string[],
@@ -51,12 +66,17 @@ export function parseStageInstruction(
 ): { instruction?: Instruction } | null {
   switch (cmd) {
     case "bg": {
-      const [image, ...rest] = args.split(/\s+/);
+      const [image, ...rest] = args.split(/\s+/).filter(Boolean);
+      const layerToken = rest.find((token) => token.startsWith("layer="));
+      const layer = layerToken?.slice("layer=".length);
+      if (layer) warnUnknownToken(BG_LAYERS, layer, "图层", lineNo, diagnostics);
+      const transition = rest.filter((token) => !token.startsWith("layer="));
       return {
         instruction: {
           op: "bg",
           image: image ?? "",
-          transition: rest.length ? rest.join(" ") : null,
+          layer: layer ? (layer as (typeof BG_LAYERS)[number]) : undefined,
+          transition: transition.length ? transition.join(" ") : null,
         },
       };
     }
@@ -65,6 +85,30 @@ export function parseStageInstruction(
       const loop = tokens.includes("loop");
       const track = tokens.find((t) => t !== "loop") ?? null;
       return { instruction: { op: "bgm", track, loop } };
+    }
+    case "ambience": {
+      const tokens = args.split(/\s+/).filter(Boolean);
+      const volumeToken = tokens.find((t) => t.startsWith("volume="));
+      let volume: number | undefined;
+      if (volumeToken) {
+        const raw = volumeToken.slice("volume=".length);
+        const parsed = Number.parseFloat(raw);
+        if (Number.isNaN(parsed)) {
+          diagnostics.push({
+            line: lineNo,
+            message: `@ambience 的音量「${raw}」不是数字，已忽略（按总线音量播放）`,
+            severity: "warning",
+          });
+        } else {
+          volume = Math.max(0, Math.min(1, parsed));
+        }
+      }
+      const rawTrack = tokens
+        .filter((t) => !t.startsWith("volume="))
+        .join(" ")
+        .trim();
+      const track = !rawTrack || rawTrack === "none" ? null : rawTrack;
+      return { instruction: { op: "ambience", track, volume } };
     }
     case "se":
       return { instruction: { op: "se", sound: args.trim() } };

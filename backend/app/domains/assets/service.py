@@ -99,6 +99,8 @@ class AssetService:
         scene = await self.db.get(AssetScene, scene_id)
         if not scene:
             return None
+        if scene.catalog_key is not None:
+            raise PermissionError("Official starter scenes are read-only")
         update_data = data.model_dump(exclude_unset=True)
         for key, value in update_data.items():
             setattr(scene, key, value)
@@ -110,6 +112,8 @@ class AssetService:
         scene = await self.db.get(AssetScene, scene_id)
         if not scene:
             return False
+        if scene.catalog_key is not None:
+            raise PermissionError("Official starter scenes are read-only")
         await self.db.delete(scene)
         await self.db.commit()
         return True
@@ -189,6 +193,8 @@ class AssetService:
         item = await self.db.get(AssetItem, item_id)
         if not item:
             return None
+        if item.catalog_key is not None:
+            raise PermissionError("Official starter items are read-only")
         update_data = data.model_dump(exclude_unset=True)
         for key, value in update_data.items():
             setattr(item, key, value)
@@ -200,6 +206,8 @@ class AssetService:
         item = await self.db.get(AssetItem, item_id)
         if not item:
             return False
+        if item.catalog_key is not None:
+            raise PermissionError("Official starter items are read-only")
         await self.db.delete(item)
         await self.db.commit()
         return True

@@ -1,11 +1,46 @@
 [
   {
-    "section": "桌面版",
+    "section": "开始使用",
     "items": [
+      {
+        "slug": "getting-started/quick-start",
+        "title": "快速开始",
+        "order": 1
+      },
+      {
+        "slug": "tutorials/echo-first-relic",
+        "title": "官方剧本：回声·第一件旧物",
+        "order": 2
+      },
       {
         "slug": "desktop/desktop-and-axsp",
         "title": "桌面版与工程包",
+        "order": 3
+      }
+    ]
+  },
+  {
+    "section": "工作台",
+    "items": [
+      {
+        "slug": "studio/workspace",
+        "title": "剧本、剪辑、结构",
         "order": 1
+      },
+      {
+        "slug": "studio/assets",
+        "title": "资产库与官方内容",
+        "order": 2
+      },
+      {
+        "slug": "studio/audio",
+        "title": "音频与音乐",
+        "order": 3
+      },
+      {
+        "slug": "characters/sprite-guide",
+        "title": "立绘与表情差分",
+        "order": 4
       }
     ]
   },
@@ -13,8 +48,53 @@
     "section": "写作",
     "items": [
       {
+        "slug": "writing/axs-intro",
+        "title": "AXS 入门",
+        "order": 1
+      },
+      {
         "slug": "writing/axs-syntax",
         "title": "AXS 语法参考",
+        "order": 2
+      },
+      {
+        "slug": "writing/axs-cheatsheet",
+        "title": "AXS 速查",
+        "order": 3
+      },
+      {
+        "slug": "writing/axs-directives",
+        "title": "指令参考",
+        "order": 4
+      },
+      {
+        "slug": "writing/axs-state",
+        "title": "状态与条件",
+        "order": 5
+      },
+      {
+        "slug": "writing/axs-test-script",
+        "title": "测试剧本",
+        "order": 6
+      }
+    ]
+  },
+  {
+    "section": "分享与发布",
+    "items": [
+      {
+        "slug": "publish/discover-and-sharing",
+        "title": "Discover 与工程包",
+        "order": 1
+      }
+    ]
+  },
+  {
+    "section": "参考",
+    "items": [
+      {
+        "slug": "reference/faq",
+        "title": "常见问题",
         "order": 1
       }
     ]

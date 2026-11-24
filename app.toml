@@ -1,0 +1,18 @@
+# Axiforge 的 Arborist 清单（M2）。
+#
+# 三类成员里的 `app`：不由 Arborist 构建，成品得自己产出并注册；`open` 写 bundle id
+# （运行态检测走 lsappinfo，写应用名会因为打包后进程名不同而永远灰灯）。
+#
+# `[hertz]` 是平台增强段：没有它也能被登记，只是拿不到 Hub 的入口与能力。
+# 能力只能声明**已经实现并通过一致性测试**的那几项——声明做不到的事，比不声明更坏
+# （校验在 `apps/web/src/shared/platform/arboristBridge.test.ts`）。
+name  = "axiforge"
+title = "Axiforge"
+type  = "app"
+open  = "com.axiforge.desktop"
+notes = "叙事 IR / AXS / .axsp；Tauri + SQLite，独立发布"
+
+[hertz]
+contract = 1
+entry = "/studio/projects"
+capabilities = ["health", "deep-link"]

@@ -1,4 +1,9 @@
-import { remapCharacterIds, remapNodeIds, unpackAxsp } from "@axiforge/editor-core";
+import {
+  remapCharacterIds,
+  remapInstructionAssets,
+  remapNodeIds,
+  unpackAxsp,
+} from "@axiforge/editor-core";
 import type {
   ProjectMeta,
   StorageError,
@@ -68,6 +73,7 @@ export async function importProjectFromAxsp(
     return r;
   };
 
+  const assetMap: Record<string, string> = {};
   for (const [ref, raw] of Object.entries(assets)) {
     const saved = await provider.saveAsset({
       name: ref.split("/").pop() ?? ref,
@@ -75,6 +81,7 @@ export async function importProjectFromAxsp(
       bytes: raw,
     });
     if (!saved.ok) return rollback(saved);
+    assetMap[ref] = saved.data.ref;
   }
 
   const idMap: Record<string, string> = {};
@@ -82,11 +89,28 @@ export async function importProjectFromAxsp(
   for (const c of characters) {
     // 归属改判给接收方、公开位不继承：否则导入的角色在「我的角色」里查不到，
     // 也不该由导出者决定它在别人机器上是否公开。
+    // 素材 ref 按接收方 `saveAsset` 的返回值改写：包内 ref 可能来自另一套实现
+    // （本地 sha256 / 内存 FNV / 服务端 /uploads），不换的话角色立绘在新宿主读不回来。
+    const sprites = (c.characterData as { sprites?: Record<string, string> } | undefined)?.sprites;
+    const characterData =
+      sprites && typeof sprites === "object"
+        ? {
+            ...c.characterData,
+            sprites: Object.fromEntries(
+              Object.entries(sprites).map(([key, ref]) => [key, assetMap[ref] ?? ref]),
+            ),
+          }
+        : c.characterData;
     const made = await provider.saveCharacter({
       ...c,
       id: "",
       authorId: owner,
       isPublic: false,
+      // 导入得到的是个人副本：不能带走官方目录身份，否则下次目录同步会把它当冲突
+      catalogKey: null,
+      catalogVersion: null,
+      imagePath: c.imagePath ? (assetMap[c.imagePath] ?? c.imagePath) : null,
+      characterData,
     });
     if (!made.ok) return rollback(made);
     idMap[c.id] = made.data.id;
@@ -98,7 +122,7 @@ export async function importProjectFromAxsp(
    * `saveNarrative` 整批事务回滚 ⇒ 用户看到"导入失败"。判据与真库复现在
    * `packages/editor-core/src/axspReimport.test.ts`（内存宿主跨工程不查重复，那里只会给假的绿）。
    */
-  const remapped = remapNodeIds(withNewCharacters);
+  const remapped = remapInstructionAssets(remapNodeIds(withNewCharacters), assetMap);
 
   const metaPatch = {
     description: remapped.meta.description,

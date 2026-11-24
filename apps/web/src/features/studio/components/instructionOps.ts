@@ -15,6 +15,7 @@ export const OP_META: { op: InstructionOp; label: string }[] = [
   { op: "camera", label: "镜头" },
   { op: "fx", label: "特效" },
   { op: "bgm", label: "音乐" },
+  { op: "ambience", label: "环境声" },
   { op: "se", label: "音效" },
   { op: "voice", label: "语音" },
   { op: "wait", label: "等待" },
@@ -49,6 +50,8 @@ export function defaultInstruction(op: InstructionOp): Instruction {
       return { op: "fx", effect: "flash", ms: 600 };
     case "bgm":
       return { op: "bgm", track: "", loop: true };
+    case "ambience":
+      return { op: "ambience", track: null, volume: null };
     case "se":
       return { op: "se", sound: "" };
     case "voice":

@@ -8,6 +8,8 @@ import {
 } from "./instructionOps";
 import { Input, Select, Textarea, cn, labelSm, Button } from "@/shared/components/ui";
 import ChoiceOptionsEditor from "./ChoiceOptionsEditor";
+import BgInstructionFields from "./BgInstructionFields";
+import AudioInstructionFields from "./AudioInstructionFields";
 import { applyDraft, requestDraft } from "@/shared/api/draftDispatch";
 import LlmStatusBadge from "@/shared/components/LlmStatusBadge";
 import { getCreatorId } from "@/shared/lib/creatorId";
@@ -31,9 +33,9 @@ interface ScriptEditorProps {
 }
 
 
-const TRANSITION_KINDS = ["fade", "dissolve", "wipe", "cut"];
+const TRANSITION_KINDS = ["fade", "dissolve", "wipe", "iris", "cut"];
 const CAMERA_ACTIONS = ["zoom", "pan", "shake", "reset"];
-const FX_EFFECTS = ["flash", "rain", "snow", "sakura", "none"];
+const FX_EFFECTS = ["flash", "flash_black", "letterbox", "rain", "snow", "sakura", "none"];
 
 export default function ScriptEditor({
   script,
@@ -137,7 +139,7 @@ export default function ScriptEditor({
             rows={6}
             value={prose}
             onChange={(e) => setProse(e.target.value)}
-            placeholder={"【旁白：雨夜。】\n堰纱：……你为什么会来这里？\n> 我来帮你 | 只是路过"}
+            placeholder={"【旁白：雨夜。】\n晏纱：……你为什么会来这里？\n> 我来帮你 | 只是路过"}
           />
           {aiError && <p className="text-2xs text-red-500">{aiError}</p>}
           <div className="flex flex-wrap gap-2">
@@ -446,29 +448,16 @@ export default function ScriptEditor({
               )}
 
             {inst.op === "bg" && (
-              <Input
-                label="背景（资产 id 或 URL）"
-                value={inst.image}
-                onChange={(e) => patch(i, { ...inst, image: e.target.value })}
-                placeholder="/uploads/... 或场景背景"
+              <BgInstructionFields
+                value={inst}
+                onChange={(next) => patch(i, next)}
               />
             )}
 
-            {inst.op === "bgm" && (
-              <Input
-                label="音乐（资产 id 或 URL，留空停止）"
-                value={inst.track ?? ""}
-                onChange={(e) => patch(i, { ...inst, track: e.target.value || null })}
-                placeholder="bgm 资源"
-              />
-            )}
-
-            {inst.op === "se" && (
-              <Input
-                label="音效"
-                value={inst.sound}
-                onChange={(e) => patch(i, { ...inst, sound: e.target.value })}
-                placeholder="se 资源"
+            {(inst.op === "bgm" || inst.op === "se" || inst.op === "ambience") && (
+              <AudioInstructionFields
+                value={inst}
+                onChange={(next) => patch(i, next)}
               />
             )}
 

@@ -3,6 +3,13 @@
 // AssetScene
 // ============================================================
 
+export interface AssetSceneState {
+  key: string;
+  name: string;
+  image_path: string | null;
+  description?: string;
+}
+
 export interface AssetSceneCreate {
   name: string;
   description?: string;
@@ -13,6 +20,7 @@ export interface AssetSceneCreate {
   rules?: string | null;
   tags?: string[];
   node_templates?: Record<string, unknown>[];
+  states?: AssetSceneState[];
   image_path?: string | null;
   author_id?: string;
   is_public?: boolean;
@@ -28,6 +36,7 @@ export interface AssetSceneUpdate {
   rules?: string | null;
   tags?: string[];
   node_templates?: Record<string, unknown>[];
+  states?: AssetSceneState[];
   image_path?: string | null;
   is_public?: boolean;
 }
@@ -43,6 +52,7 @@ export interface AssetSceneResponse {
   rules: string | null;
   tags: string[];
   node_templates: Record<string, unknown>[];
+  states?: AssetSceneState[];
   image_path: string | null;
   author_id: string;
   is_public: boolean;
@@ -51,6 +61,8 @@ export interface AssetSceneResponse {
   fork_from_id: string | null;
   created_at: string;
   updated_at: string;
+  catalog_key?: string | null;
+  catalog_version?: string | null;
 }
 
 // ============================================================
@@ -95,4 +107,6 @@ export interface AssetItemResponse {
   ref_count?: number;
   created_at: string;
   updated_at: string;
+  catalog_key?: string | null;
+  catalog_version?: string | null;
 }

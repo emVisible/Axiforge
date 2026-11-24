@@ -192,6 +192,12 @@ describe("编译器 — 叙事字段与分支回退", () => {
     expect(unknown[0]).toMatchObject({ text: "陌生人。", speaker: "没人认识我", characterId: null });
   });
 
+  it("bg 指令的 layer 字段穿过编译器（front/mid/cg 不丢）", () => {
+    expect(
+      scriptOf({ script: [{ op: "bg", image: "overlay.png", layer: "front" }] })[0],
+    ).toMatchObject({ op: "bg", image: "overlay.png", layer: "front" });
+  });
+
   it("手动 choices 优先于「出边≥2 自动生成」；空标签补「继续」；只有一条出边时不生成选项", () => {
     const manual = scriptOf({
       dialogue: "选吧",

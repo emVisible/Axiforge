@@ -252,7 +252,8 @@ for (const file of files) {
     if (inFence) continue;
     for (const m of mdLinkTarget(rawLine).matchAll(/\]\(([^)\s]+)\)/g)) {
       const t = m[1];
-      if (/^(?:https?:|mailto:|tel:|data:|#)/.test(t)) continue;
+      // `axiforge:` 是文档指向应用内路由的约定（如教程启动页）；文件系统无法判定，按非文件 scheme 跳过
+      if (/^(?:https?:|mailto:|tel:|data:|axiforge:|#)/.test(t)) continue;
       const clean = t.split("#")[0];
       if (!clean) continue;
       mdLinkCount += 1;

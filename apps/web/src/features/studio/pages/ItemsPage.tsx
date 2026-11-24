@@ -1,15 +1,19 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Plus, Package } from "lucide-react";
 
 import { useItems, useCreateItem, useDeleteItem } from "@/shared/hooks/useAssets";
+import { useStarterItems, useStarterFork } from "@/shared/hooks/useStarterCatalog";
+import { usePagedList } from "@/shared/hooks/usePagedList";
 import DiscoverBrowseLink from "@/features/discover/components/DiscoverBrowseLink";
+import OfficialDivider from "@/shared/components/starter/OfficialDivider";
+import Pagination from "@/shared/components/Pagination";
+import ItemCard from "../components/ItemCard";
 import Shell from "@/shared/components/Shell";
 import {
   Badge,
   Button,
   CardGrid,
   EmptyState,
-  EntityCard,
   FilterChip,
   FilterToolbar,
   Input,
@@ -21,64 +25,14 @@ import {
   Textarea,
   WorkflowGuide,
 } from "@/shared/components/ui";
-import type { AssetItemResponse } from "@/shared/types/asset";
 import { getCreatorId } from "@/shared/lib/creatorId";
+import { routes } from "@/shared/lib/routes";
+import { isOfficialCatalog } from "@/shared/storage/starterCatalogFork";
 import { ITEM_WORKFLOW } from "@/shared/lib/workflowSteps";
 import { resolveQueryState } from "@/shared/lib/queryState";
 
 const ITEM_CATEGORIES = ["日常", "魔幻", "科技", "关键道具"];
 const ITEM_RARITIES = ["普通", "稀有", "传说"];
-
-const rarityVariant = (rarity: string) => {
-  if (rarity === "传说") return "amber" as const;
-  if (rarity === "稀有") return "blue" as const;
-  return "default" as const;
-};
-
-function ItemCard({
-  item,
-  onDelete,
-}: {
-  item: AssetItemResponse;
-  onDelete: () => void;
-}) {
-  return (
-    <EntityCard
-      to={`/studio/items/${item.id}`}
-      title={item.name}
-      description={item.description || "暂无描述"}
-      onDelete={onDelete}
-      meta={
-        item.ref_count
-          ? `${item.ref_count} 个剧本引用`
-          : undefined
-      }
-      badges={
-        <>
-          <Badge variant="default" size="sm">
-            {item.category}
-          </Badge>
-          <Badge variant={rarityVariant(item.rarity)} size="sm">
-            {item.rarity}
-          </Badge>
-          {item.mechanism_tags?.slice(0, 2).map((t) => (
-            <Badge key={t} variant="amber" size="sm">
-              {t}
-            </Badge>
-          ))}
-          <Badge variant={item.is_public ? "emerald" : "default"} size="sm">
-            {item.is_public ? "公开" : "私有"}
-          </Badge>
-          {item.effects.slice(0, 2).map((e) => (
-            <Badge key={e} variant="brand" size="sm">
-              {e}
-            </Badge>
-          ))}
-        </>
-      }
-    />
-  );
-}
 
 const emptyForm = {
   name: "",
@@ -102,6 +56,8 @@ export default function ItemsPage() {
   const { data: items, isLoading, error } = useItems({ author_id: getCreatorId() });
   const createItem = useCreateItem();
   const deleteItem = useDeleteItem();
+  const starter = useStarterItems();
+  const { fork, forkingId } = useStarterFork("item", routes.item);
 
   const addEffect = () => {
     const v = form.effectInput.trim();
@@ -133,15 +89,27 @@ export default function ItemsPage() {
     setForm(emptyForm);
   };
 
-  const filteredItems = (items || []).filter(
+  const filteredItems = (items || [])
+    .filter((item) => !isOfficialCatalog(item.catalog_key, item.author_id))
+    .filter((item) => !categoryFilter || item.category === categoryFilter);
+  const official = (starter.data ?? []).filter(
     (item) => !categoryFilter || item.category === categoryFilter,
   );
+  const paged = usePagedList(filteredItems, 12);
+
+  useEffect(() => {
+    paged.setPage(1);
+  }, [categoryFilter]);
 
   return (
     <Shell>
       <PageHeader
         title="道具"
-        description="管理物品、装备与特殊机制"
+        description={
+          items
+            ? `${filteredItems.length} 个我的道具 · ${official.length} 个官方`
+            : "管理物品、装备与特殊机制"
+        }
         action={
           <div className="flex items-center gap-2">
             <DiscoverBrowseLink tab="items" />
@@ -343,7 +311,11 @@ export default function ItemsPage() {
       </Modal>
 
       <QueryStatePanel
-        state={resolveQueryState({ isLoading, error, count: filteredItems.length })}
+        state={resolveQueryState({
+          isLoading: isLoading || starter.isLoading,
+          error: error ?? starter.error,
+          count: filteredItems.length + official.length,
+        })}
         error={error}
         errorTitle="道具清单读取失败"
         onRetry={() => window.location.reload()}
@@ -360,8 +332,22 @@ export default function ItemsPage() {
           </EmptyState>
         }
       >
-        <CardGrid>
-          {filteredItems.map((item) => (
+        <CardGrid stagger>
+          {paged.page === 1 &&
+            official.map((item) => (
+            <ItemCard
+              key={item.id}
+              item={item}
+              official
+              forking={forkingId === item.id}
+              onFork={() => fork(item.id)}
+              onDelete={() => undefined}
+            />
+          ))}
+          {paged.page === 1 && official.length > 0 && filteredItems.length > 0 && (
+            <OfficialDivider hint="官方只读，可查看详情或 Fork 为副本" />
+          )}
+          {paged.pageItems.map((item) => (
             <ItemCard
               key={item.id}
               item={item}
@@ -371,6 +357,12 @@ export default function ItemsPage() {
             />
           ))}
         </CardGrid>
+        <Pagination
+          page={paged.page}
+          pageCount={paged.pageCount}
+          total={paged.total}
+          onChange={paged.setPage}
+        />
       </QueryStatePanel>
     </Shell>
   );

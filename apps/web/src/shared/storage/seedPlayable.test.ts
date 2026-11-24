@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MemoryStorageProvider, unpackAxsp } from "@axiforge/editor-core";
 import type { StoryPackage } from "@axiforge/core";
@@ -20,10 +20,14 @@ import { loadStoryOffline } from "./offlineStory";
  */
 
 const SEED_DIR = join(import.meta.dirname, "../../../public/seeds");
+const PUBLIC_DIR = join(import.meta.dirname, "../../../public");
+const PORTRAIT_REF = "/media/characters/yansha/neutral.png";
 
-async function playShippedPackage(
-  file: string,
-): Promise<{ shipped: AxspBundle; pkg: StoryPackage }> {
+async function playShippedPackage(file: string): Promise<{
+  shipped: AxspBundle;
+  pkg: StoryPackage;
+  provider: MemoryStorageProvider;
+}> {
   const bytes = new Uint8Array(readFileSync(join(SEED_DIR, file)));
   const unpacked = unpackAxsp(bytes);
   if (!unpacked.ok) throw new Error(`${file} 解包失败：${unpacked.error.code}`);
@@ -31,17 +35,51 @@ async function playShippedPackage(
   const provider = new MemoryStorageProvider();
   const imported = await importProjectFromAxsp(provider, bytes);
   if (!imported.ok) throw new Error(`${file} 导入失败：${JSON.stringify(imported.error)}`);
-  return { shipped: unpacked.data, pkg: await loadStoryOffline(imported.data.id, provider) };
+  return { shipped: unpacked.data, pkg: await loadStoryOffline(imported.data.id, provider), provider };
+}
+
+/** 引用了官方晏纱的包：立绘判据只该在这些包上生效（序章没有演员表） */
+function shipsOfficialYansha(file: string): boolean {
+  const unpacked = unpackAxsp(new Uint8Array(readFileSync(join(SEED_DIR, file))));
+  if (!unpacked.ok) throw new Error(`${file} 解包失败：${unpacked.error.code}`);
+  return unpacked.data.characters.some((c) => c.catalogKey === "character:yansha");
 }
 
 describe("随包示范作首启可玩", () => {
   const files = readdirSync(SEED_DIR)
     .filter((f) => f.endsWith(".axsp"))
     .sort();
+  const officialFiles = files.filter(shipsOfficialYansha);
 
   it("目录里有示范作可玩（一条都没有=播种清单空了）", () => {
     expect(files.length).toBeGreaterThan(0);
   });
+
+  it("至少一份示范作引用官方晏纱（否则下面那条立绘判据空转）", () => {
+    expect(officialFiles.length).toBeGreaterThan(0);
+  });
+
+  for (const file of officialFiles) {
+    it(`${file}：官方晏纱用随包 /media 直链，导入后仍指向同一张图`, async () => {
+      const { shipped, pkg, provider } = await playShippedPackage(file);
+      const shippedChar = shipped.characters.find((c) => c.catalogKey === "character:yansha");
+      if (!shippedChar) throw new Error(`${file} 缺官方晏纱`);
+      expect(shippedChar.catalogVersion).toBeTruthy();
+      expect(shippedChar.imagePath).toBe(PORTRAIT_REF);
+      expect(
+        (shippedChar.characterData as { sprites?: Record<string, string> }).sprites?.neutral,
+      ).toBe(PORTRAIT_REF);
+      // 直链必须真的落在随应用分发的媒体目录里，否则离线包只是“看起来能读”
+      expect(existsSync(join(PUBLIC_DIR, PORTRAIT_REF))).toBe(true);
+
+      const imported = pkg.characters.find((c) => c.name === shippedChar.name);
+      expect(imported?.imagePath).toBe(PORTRAIT_REF);
+      expect(imported?.expressions?.neutral).toBe(PORTRAIT_REF);
+      const stored = await provider.getCharacter(imported!.id);
+      expect(stored.ok && stored.data.catalogKey).toBeNull();
+      expect(stored.ok && stored.data.catalogVersion).toBeNull();
+    });
+  }
 
   for (const file of files) {
     describe(file, () => {
@@ -88,14 +126,54 @@ describe("随包示范作首启可玩", () => {
         );
       });
 
+      it("分支选项的目标都落在导入后的 Beat 上（不是导出方的旧节点 id）", async () => {
+        const { pkg } = await playShippedPackage(file);
+        const beatIds = new Set(pkg.beats.map((b) => b.id));
+        for (const beat of pkg.beats) {
+          for (const item of beat.script) {
+            if (item.op !== "choice") continue;
+            for (const option of item.options) {
+              if (option.to) {
+                expect(beatIds.has(option.to), `Beat ${beat.id} 的选项指向缺失节点 ${option.to}`).toBe(
+                  true,
+                );
+              }
+            }
+          }
+        }
+      });
+
       /**
-       * 已知漂移在册（与 `seedShape.test.ts` 同一口径，双向可红）：
-       * 三份包都是 2026-09-26 之前从「meta 只有 id/title/updatedAt」的旧库导出的，
-       * 所以随包内容缺工程元数据与舞台本体——缺的是**内容**，不是投影。
+       * 已知漂移在册（与 `seedShape.test.ts` 同一口径，双向可红）。
+       *
+       * 序章仍是 2026-09-26 之前从「meta 只有 id/title/updatedAt」的旧库导出的；
+       * 二、三在 2026-11-22 已按当前后端定义重导，工程描述与世界观因此回来了，
+       * 但舞台本体、背景、道具清单与术语表仍缺。缺的是**内容**，不是投影。
        * 这条断言的价值不是证明缺失存在，而是把缺失钉成清单：
-       * S13-6 真按甲/乙定档重导一次之后，某个字段会有值、这一栏就会红，
-       * 那时该把它从清单里摘掉并改成相等断言，而不是留着当假漂移。
+       * 某个字段后来有了值、这一栏就会红，那时该把它从清单里摘掉并改成相等断言。
        */
+      const BASE_DRIFT = [
+        "世界观",
+        "工程描述",
+        "术语表（后端 play_meta 有，包里没有）",
+        "舞台地点（包里只有 id/title）",
+        "舞台背景",
+        "道具清单（包内 assetRefs 为空）",
+      ];
+      const REEXPORTED_DRIFT = BASE_DRIFT.filter(
+        (item) => item !== "世界观" && item !== "工程描述",
+      );
+      const KNOWN_DRIFT: Record<string, readonly string[]> = {
+        "showcase-1.axsp": BASE_DRIFT,
+        "showcase-2.axsp": REEXPORTED_DRIFT,
+        "showcase-3.axsp": REEXPORTED_DRIFT,
+        "tutorial-echo.axsp": [
+          "术语表（后端 play_meta 有，包里没有）",
+          "舞台背景",
+          "道具清单（包内 assetRefs 为空）",
+        ],
+      };
+
       it("随包内容仍然缺的那几项，一项不多一项不少（在册漂移）", async () => {
         const { shipped, pkg } = await playShippedPackage(file);
         const stillEmpty = [
@@ -105,19 +183,8 @@ describe("随包示范作首启可玩", () => {
           pkg.scenes.some((s) => s.backgroundImage) ? null : "舞台背景",
           pkg.items?.length ? null : "道具清单（包内 assetRefs 为空）",
           pkg.glossary?.length ? null : "术语表（后端 play_meta 有，包里没有）",
-          pkg.characters.some((c) => c.imagePath) ? null : "角色立绘",
         ].filter((v): v is string => v !== null);
-        expect(stillEmpty.sort()).toEqual(
-          [
-            "世界观",
-            "工程描述",
-            "术语表（后端 play_meta 有，包里没有）",
-            "舞台地点（包里只有 id/title）",
-            "舞台背景",
-            "角色立绘",
-            "道具清单（包内 assetRefs 为空）",
-          ].sort(),
-        );
+        expect(stillEmpty.sort()).toEqual([...(KNOWN_DRIFT[file] ?? BASE_DRIFT)].sort());
       });
     });
   }

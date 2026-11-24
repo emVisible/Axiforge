@@ -22,7 +22,7 @@ export default function DocArticlePage() {
 
   return (
     <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-8">
-      <DocsMarkdown source={content} />
+      <DocsMarkdown source={content} baseSlug={slug} />
     </div>
   );
 }

@@ -148,6 +148,8 @@ describe("storedCharacterToResponse（桌面离线态复用角色组件的适配
     expect(r.character_data.sprites).toEqual({ smile: "assets/s.png" });
     expect(r.tags).toEqual([]);
     expect(r.fork_from).toBeNull();
+    expect(r.catalog_key).toBeNull();
+    expect(r.catalog_version).toBeNull();
     expect(r.view_count).toBe(0);
   });
 

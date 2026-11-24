@@ -250,6 +250,18 @@ export function runStorageContractSuite(
       expect(miss.ok).toBe(false);
     });
 
+    it("角色：delete → 再读 not_found；重复删除也是 not_found", async () => {
+      const p = await makeProvider();
+      const made = await p.saveCharacter({
+        id: "", name: "要删掉的角色", characterData: {},
+        imagePath: null, isPublic: false, authorId: "u-contract",
+      });
+      if (!made.ok) throw new Error("角色创建失败");
+      expect((await p.deleteCharacter(made.data.id)).ok).toBe(true);
+      expect(await p.getCharacter(made.data.id)).toMatchObject({ ok: false, error: { code: "not_found" } });
+      expect(await p.deleteCharacter(made.data.id)).toMatchObject({ ok: false, error: { code: "not_found" } });
+    });
+
     it("素材：saveAsset → readAsset 字节等价；同内容去重同 ref；异内容异 ref", async () => {
       const p = await makeProvider();
       const bytes = new Uint8Array([1, 2, 3, 4]);

@@ -5,7 +5,7 @@ import CharacterCard from "./CharacterCard";
 interface CharacterGridProps {
   characters: Character[];
   showStatus?: boolean;
-  density?: "default" | "compact";
+  density?: "default" | "compact" | "portrait";
   detailTo?: (character: Character) => string;
 }
 

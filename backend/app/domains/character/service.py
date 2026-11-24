@@ -161,6 +161,8 @@ class CharacterService:
         character = await self.get_character(character_id)
         if not character:
             return False
+        if character.catalog_key is not None:
+            raise PermissionError("Official starter characters are read-only")
         tag_ids = [t.id for t in character.tags]
 
         version_service = VersionService(self.db)
@@ -264,6 +266,8 @@ class CharacterService:
         character = await self.get_character(character_id)
         if not character:
             return None
+        if character.catalog_key is not None:
+            raise PermissionError("Official starter characters are read-only")
 
         version_service = VersionService(self.db)
         await version_service.create_version(character)

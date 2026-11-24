@@ -34,8 +34,13 @@ const projectOf = (file: string) => {
 describe("随包示范作的容器形状在册", () => {
   const files = readdirSync(SEED_DIR).filter((f) => f.endsWith(".axsp"));
 
-  it("三份示范作都在包里", () => {
-    expect(files.sort()).toEqual(["showcase-1.axsp", "showcase-2.axsp", "showcase-3.axsp"]);
+  it("四份随包工程都在（含官方教程）", () => {
+    expect(files.sort()).toEqual([
+      "showcase-1.axsp",
+      "showcase-2.axsp",
+      "showcase-3.axsp",
+      "tutorial-echo.axsp",
+    ]);
   });
 
   it("manifest 清单与目录里的包一一对应（播种按 manifest 取文件，多一项就是一条 404）", () => {

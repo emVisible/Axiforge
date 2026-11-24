@@ -184,6 +184,9 @@ export interface StorageProvider {
     character: StoredCharacter,
   ): Promise<StorageResult<{ id: string }>>;
 
+  /** 删除角色；不存在=not_found。工程里的角色引用不级联（与后端同语义） */
+  deleteCharacter(id: string): Promise<StorageResult<void>>;
+
   /**
    * 写入素材字节并返回可引用 ref（同内容幂等：重复写返回同一 ref）。
    * 失败语义：空字节→io；平台写盘/上传故障→io；mime 不支持由实现以 io/detail 报告。

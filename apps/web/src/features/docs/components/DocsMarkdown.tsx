@@ -1,6 +1,6 @@
-import { type ReactNode, isValidElement } from "react";
+import { type ReactNode, isValidElement, useState } from "react";
 import { Link } from "react-router";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { routes } from "@/shared/lib/routes";
 
@@ -21,15 +21,74 @@ function headingText(children: ReactNode): string {
   return "";
 }
 
-interface DocsMarkdownProps {
-  source: string;
+/**
+ * 代码块原文：`pre` 的子节点是 `<code>`，文本埋在 props.children 里。
+ * 复制按钮必须复制**原文**，不能把按钮文字或高亮结构带进去。
+ */
+function codeText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(codeText).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) return codeText(node.props.children);
+  return "";
 }
 
-export default function DocsMarkdown({ source }: DocsMarkdownProps) {
+/**
+ * 带复制按钮的代码块。
+ * 失败必须说出来：剪贴板在非安全上下文里会抛，静默失败等于让用户以为复制成功了。
+ */
+function CodeBlock({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<"idle" | "ok" | "fail">("idle");
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(codeText(children));
+      setState("ok");
+    } catch {
+      setState("fail");
+    }
+    window.setTimeout(() => setState("idle"), 1600);
+  };
+
+  return (
+    <div className="group relative mb-4">
+      <button
+        type="button"
+        onClick={copy}
+        className="absolute right-2 top-2 rounded-md border border-border bg-surface px-2 py-1 text-2xs text-ink-muted transition-colors hover:border-border-strong hover:text-ink"
+        aria-label="复制代码"
+      >
+        {state === "ok" ? "已复制" : state === "fail" ? "复制失败" : "复制"}
+      </button>
+      <pre className="overflow-x-auto rounded-lg border border-border bg-canvas p-4 pt-11">
+        {children}
+      </pre>
+    </div>
+  );
+}
+
+interface DocsMarkdownProps {
+  source: string;
+  /** 当前文档 slug；相对链接按它所在目录解析（`../writing/x` 才不会丢两层） */
+  baseSlug?: string;
+}
+
+function resolveDocSlug(href: string, baseSlug?: string): string {
+  const baseDir = baseSlug ? baseSlug.split("/").slice(0, -1) : [];
+  const out: string[] = [];
+  for (const segment of [...baseDir, ...href.split("/")]) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") out.pop();
+    else out.push(segment);
+  }
+  return out.join("/");
+}
+
+export default function DocsMarkdown({ source, baseSlug }: DocsMarkdownProps) {
   return (
     <article className="docs-prose max-w-none text-ink">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        urlTransform={(url) => (url.startsWith("axiforge://") ? url : defaultUrlTransform(url))}
         components={{
           h1: ({ children }) => {
             const id = slugifyHeading(headingText(children));
@@ -81,8 +140,35 @@ export default function DocsMarkdown({ source }: DocsMarkdownProps) {
                 </a>
               );
             }
+            if (href?.startsWith("axiforge://")) {
+              const path = `/${href.slice("axiforge://".length).replace(/^\/+/, "")}`;
+              return (
+                <Link to={path} className="text-brand underline-offset-2 hover:underline">
+                  {children}
+                </Link>
+              );
+            }
             if (href && !href.startsWith("#")) {
-              const slug = href.replace(/^\//, "").replace(/^docs\//, "");
+              // `/docs/...` 与相对路径都落在文档；其它 `/...` 是应用内路由（如教程启动页）
+              if (href.startsWith("/docs")) {
+                const slug = href.replace(/^\/docs\/?/, "");
+                return (
+                  <Link
+                    to={routes.doc(slug)}
+                    className="text-brand underline-offset-2 hover:underline"
+                  >
+                    {children}
+                  </Link>
+                );
+              }
+              if (href.startsWith("/")) {
+                return (
+                  <Link to={href} className="text-brand underline-offset-2 hover:underline">
+                    {children}
+                  </Link>
+                );
+              }
+              const slug = resolveDocSlug(href.replace(/^\/+/, ""), baseSlug);
               return (
                 <Link
                   to={routes.doc(slug)}
@@ -134,11 +220,7 @@ export default function DocsMarkdown({ source }: DocsMarkdownProps) {
               </code>
             );
           },
-          pre: ({ children }) => (
-            <pre className="mb-4 overflow-x-auto rounded-lg border border-border bg-canvas p-4">
-              {children}
-            </pre>
-          ),
+          pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
           blockquote: ({ children }) => (
             <blockquote className="mb-4 border-l-4 border-brand/40 pl-4 text-ink-muted">
               {children}

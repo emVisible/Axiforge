@@ -57,6 +57,8 @@ interface CharacterRow {
   author_id: string | null;
   /** 旧库补列前可能取不到；sql.js 与 sqlx 的布尔表示不同，故显式归一 */
   is_public?: number | boolean | null;
+  catalog_key: string | null;
+  catalog_version: string | null;
 }
 
 export class SqliteStorageProvider implements StorageProvider {
@@ -133,7 +135,8 @@ export class SqliteStorageProvider implements StorageProvider {
   async listCharacters(scope?: VisibilityScope): Promise<StorageResult<StoredCharacter[]>> {
     try {
       const rows = await this.backend.select<CharacterRow>(
-        `SELECT id, name, character_data, image_path, author_id, is_public FROM characters`,
+        `SELECT id, name, character_data, image_path, author_id, is_public,
+         catalog_key, catalog_version FROM characters`,
       );
       const out: StoredCharacter[] = [];
       for (const r of rows) {
@@ -146,6 +149,8 @@ export class SqliteStorageProvider implements StorageProvider {
           imagePath: r.image_path,
           isPublic: asBool(r.is_public),
           authorId: r.author_id ?? null,
+          catalogKey: r.catalog_key,
+          catalogVersion: r.catalog_version,
         });
       }
       return ok(filterByVisibility(out, scope));
@@ -157,7 +162,8 @@ export class SqliteStorageProvider implements StorageProvider {
   async getCharacter(id: string): Promise<StorageResult<StoredCharacter>> {
     try {
       const rows = await this.backend.select<CharacterRow>(
-        `SELECT id, name, character_data, image_path, author_id, is_public FROM characters WHERE id = ?`,
+        `SELECT id, name, character_data, image_path, author_id, is_public,
+         catalog_key, catalog_version FROM characters WHERE id = ?`,
         [id],
       );
       if (!rows.length) return err({ code: "not_found", entity: "character", id });
@@ -171,6 +177,8 @@ export class SqliteStorageProvider implements StorageProvider {
         imagePath: r.image_path,
         isPublic: asBool(r.is_public),
         authorId: r.author_id ?? null,
+        catalogKey: r.catalog_key,
+        catalogVersion: r.catalog_version,
       });
     } catch (cause) {
       return err({ code: "io", detail: "getCharacter 查询失败", cause });
@@ -188,18 +196,45 @@ export class SqliteStorageProvider implements StorageProvider {
       );
       if (exists.length) {
         await this.backend.execute(
-          `UPDATE characters SET name = ?, character_data = ?, image_path = ?, author_id = ?, is_public = ? WHERE id = ?`,
-          [character.name, cd, character.imagePath, character.authorId, character.isPublic ? 1 : 0, id],
+          `UPDATE characters SET name = ?, character_data = ?, image_path = ?, author_id = ?,
+           is_public = ?, catalog_key = COALESCE(?, catalog_key),
+           catalog_version = COALESCE(?, catalog_version) WHERE id = ?`,
+          [
+            character.name, cd, character.imagePath, character.authorId,
+            character.isPublic ? 1 : 0, character.catalogKey ?? null,
+            character.catalogVersion ?? null, id,
+          ],
         );
       } else {
         await this.backend.execute(
-          `INSERT INTO characters (id, name, character_data, image_path, author_id, is_public) VALUES (?, ?, ?, ?, ?, ?)`,
-          [id, character.name, cd, character.imagePath, character.authorId, character.isPublic ? 1 : 0],
+          `INSERT INTO characters (id, name, character_data, image_path, author_id, is_public,
+           catalog_key, catalog_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            id,
+            character.name,
+            cd,
+            character.imagePath,
+            character.authorId,
+            character.isPublic ? 1 : 0,
+            character.catalogKey ?? null,
+            character.catalogVersion ?? null,
+          ],
         );
       }
       return ok({ id });
     } catch (cause) {
       return err({ code: "io", detail: "saveCharacter 失败", cause });
+    }
+  }
+
+  async deleteCharacter(id: string): Promise<StorageResult<void>> {
+    try {
+      const r = await this.backend.execute(`DELETE FROM characters WHERE id = ?`, [id]);
+      return r.rowsAffected > 0
+        ? ok(undefined)
+        : err({ code: "not_found", entity: "character", id });
+    } catch (cause) {
+      return err({ code: "io", detail: "deleteCharacter 失败", cause });
     }
   }
 

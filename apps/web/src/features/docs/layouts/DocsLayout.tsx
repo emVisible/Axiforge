@@ -72,7 +72,7 @@ export default function DocsLayout() {
 
       <div className="mx-auto flex max-w-7xl gap-8 px-4 py-6 sm:px-6 lg:px-8">
         <aside className="hidden w-56 shrink-0 lg:block">
-          <div className="sticky top-20">
+          <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain pr-2">
             <DocsSidebar />
           </div>
         </aside>
@@ -100,7 +100,7 @@ export default function DocsLayout() {
               aria-label="关闭目录"
               onClick={() => setMobileOpen(false)}
             />
-            <div className="absolute left-0 top-0 h-full w-72 bg-surface p-4 shadow-xl">
+            <div className="absolute left-0 top-0 h-full w-72 overflow-y-auto overscroll-contain bg-surface p-4 shadow-xl">
               <div className="mb-4 flex items-center justify-between">
                 <span className="text-sm font-medium text-ink">文档目录</span>
                 <button

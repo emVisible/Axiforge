@@ -58,6 +58,7 @@ class MoveInstruction(BaseModel):
 class BgInstruction(BaseModel):
     op: Literal["bg"] = "bg"
     image: str
+    layer: Optional[Literal["back", "mid", "front", "cg"]] = None
     transition: Optional[str] = None
 
 
@@ -66,6 +67,12 @@ class BgmInstruction(BaseModel):
     track: Optional[str] = None
     fadeMs: Optional[int] = None
     loop: Optional[bool] = None
+
+
+class AmbienceInstruction(BaseModel):
+    op: Literal["ambience"] = "ambience"
+    track: Optional[str] = None
+    volume: Optional[float] = None
 
 
 class SeInstruction(BaseModel):
@@ -90,13 +97,13 @@ class CameraInstruction(BaseModel):
 
 class TransitionEffectInstruction(BaseModel):
     op: Literal["transition"] = "transition"
-    kind: Literal["fade", "dissolve", "wipe", "cut"]
+    kind: Literal["fade", "dissolve", "wipe", "iris", "cut"]
     ms: Optional[int] = None
 
 
 class FxInstruction(BaseModel):
     op: Literal["fx"] = "fx"
-    effect: Literal["flash", "rain", "snow", "sakura", "none"]
+    effect: Literal["flash", "flash_black", "letterbox", "rain", "snow", "sakura", "none"]
     ms: Optional[int] = None
 
 
@@ -125,6 +132,7 @@ Instruction = Annotated[
         MoveInstruction,
         BgInstruction,
         BgmInstruction,
+        AmbienceInstruction,
         SeInstruction,
         VoiceInstruction,
         CameraInstruction,

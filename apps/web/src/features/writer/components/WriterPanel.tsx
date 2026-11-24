@@ -3,7 +3,9 @@ import { Link } from "react-router";
 import { parseAxs } from "@axiforge/axs";
 import { Button } from "@/shared/components/ui";
 import { routes } from "@/shared/lib/routes";
+import { ASSET_CATALOG } from "@/shared/storage/assetCatalog";
 import AxsCodeEditor from "./AxsCodeEditor";
+import { AXS_SNIPPETS, choiceSnippet, explainDiagnostic } from "../lib/axsGuidance";
 
 interface WriterPanelProps {
   source: string;
@@ -18,9 +20,15 @@ interface WriterPanelProps {
   onOpenInFlow?: (nodeId: string) => void;
 }
 
+/** 目录 id 进补全：@bg / @ambience 直接写 id，由运行时解析成路径 */
+const ASSET_REFS = ASSET_CATALOG.filter(
+  (asset) => asset.category === "background" || asset.category === "audio",
+).map((asset) => asset.id);
+
 const DIRECTIVE_HINTS = [
   "@bg",
   "@bgm",
+  "@ambience",
   "@se",
   "@voice",
   "@wait",
@@ -49,11 +57,18 @@ export default function WriterPanel({
   onOpenInFlow,
 }: WriterPanelProps) {
   const [cursorLine, setCursorLine] = useState(1);
+  const [jump, setJump] = useState<{ line: number; seq: number } | null>(null);
+  const [insertRequest, setInsertRequest] = useState<{
+    text: string;
+    seq: number;
+  } | null>(null);
 
-  const parsed = useMemo(
-    () => parseAxs(source, { roles }),
-    [source, roles],
+  const parsed = useMemo(() => parseAxs(source, { roles }), [source, roles]);
+  const beatTitles = useMemo(
+    () => [...new Set(parsed.beats.map((beat) => beat.title))],
+    [parsed.beats],
   );
+  const errorCount = parsed.diagnostics.filter((d) => d.severity === "error").length;
 
   const lines = source.split(/\r?\n/);
   const lineCount = Math.max(lines.length, 1);
@@ -72,8 +87,12 @@ export default function WriterPanel({
     setCursorLine((prev) => Math.min(prev, lineCount));
   }, [lineCount]);
 
-  const insertSnippet = (snippet: string) => {
-    onChange(source.trimEnd() ? `${source.trimEnd()}\n${snippet}` : snippet);
+  const insertAtCursor = (text: string) => {
+    setInsertRequest((prev) => ({ text, seq: (prev?.seq ?? 0) + 1 }));
+  };
+
+  const jumpToLine = (line: number) => {
+    setJump((prev) => ({ line, seq: (prev?.seq ?? 0) + 1 }));
   };
 
   return (
@@ -86,8 +105,8 @@ export default function WriterPanel({
           {parsed.diagnostics.length > 0 && (
             <>
               <span>·</span>
-              <span className="text-amber-600">
-                {parsed.diagnostics.length} 条提示
+              <span className={errorCount ? "text-red-500" : "text-amber-600"}>
+                {errorCount ? `${errorCount} 个错误` : `${parsed.diagnostics.length} 条提示`}
               </span>
             </>
           )}
@@ -107,7 +126,12 @@ export default function WriterPanel({
           >
             AXS 语法
           </Link>
-          <Button size="sm" variant="ghost" onClick={() => insertSnippet("# 新桥段\n旁白：")}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => insertAtCursor(AXS_SNIPPETS[0]!.text())}
+          >
             + Beat
           </Button>
           <Button size="md" onClick={onSave} loading={saving} disabled={saving}>
@@ -122,15 +146,46 @@ export default function WriterPanel({
             value={source}
             onChange={(next) => onChange(next)}
             onCursorLine={setCursorLine}
-            scrollToLine={scrollToLine}
+            scrollToLine={jump?.line ?? scrollToLine ?? null}
+            scrollNonce={jump?.seq ?? 0}
             diagnostics={parsed.diagnostics}
             roleNames={roleNames}
             directives={DIRECTIVE_HINTS}
+            assetRefs={ASSET_REFS}
+            beatTitles={beatTitles}
+            insertRequest={insertRequest}
             placeholder={`# 开始 @stage(默认舞台)\n@bg room\n角色名: 台词\n> 选项一 -> 下一幕`}
           />
         </div>
 
-        <aside className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto">
+        <aside className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto xl:w-72">
+          <section className="rounded-xl border border-border bg-surface p-3 shadow-sm">
+            <h3 className="mb-2 text-xs font-medium text-ink-muted">片段</h3>
+            <div className="flex flex-wrap gap-1.5">
+              {AXS_SNIPPETS.map((snippet) => (
+                <button
+                  key={snippet.key}
+                  type="button"
+                  title={snippet.hint}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() =>
+                    insertAtCursor(
+                      snippet.key === "choice"
+                        ? choiceSnippet(beatTitles)
+                        : snippet.text(roleNames[0]),
+                    )
+                  }
+                  className="rounded-lg border border-border px-2 py-1 text-xs text-ink-muted transition-colors hover:border-brand/40 hover:text-brand"
+                >
+                  {snippet.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-2xs leading-relaxed text-ink-faint">
+              插入到光标处；`-&gt;` 后会自动补全已有 Beat 标题。
+            </p>
+          </section>
+
           {parsed.beats.length > 0 && (
             <section className="rounded-xl border border-border bg-surface p-3 shadow-sm">
               <h3 className="mb-2 text-xs font-medium text-ink-muted">桥段</h3>
@@ -145,7 +200,7 @@ export default function WriterPanel({
                           line: beat.line,
                           title: beat.title,
                         });
-                        setCursorLine(beat.line);
+                        jumpToLine(beat.line);
                       }}
                       className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-xs ${
                         activeBeat?.id === beat.id
@@ -180,7 +235,8 @@ export default function WriterPanel({
                   <button
                     key={name}
                     type="button"
-                    onClick={() => insertSnippet(`${name}: `)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => insertAtCursor(`${name}: `)}
                     className="rounded-full bg-brand/10 px-2 py-0.5 text-xs text-brand hover:bg-brand/15"
                   >
                     {name}
@@ -199,7 +255,8 @@ export default function WriterPanel({
                 <button
                   key={cmd}
                   type="button"
-                  onClick={() => insertSnippet(cmd)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => insertAtCursor(`${cmd} `)}
                   className="rounded bg-canvas px-1.5 py-0.5 font-mono text-2xs text-ink-muted hover:bg-border/40"
                 >
                   {cmd}
@@ -210,11 +267,31 @@ export default function WriterPanel({
 
           {parsed.diagnostics.length > 0 && (
             <section className="rounded-xl border border-amber-100 bg-amber-50/50 p-3">
-              <h3 className="mb-2 text-xs font-medium text-amber-800">诊断</h3>
-              <ul className="space-y-1.5">
+              <h3 className="mb-2 text-xs font-medium text-amber-800">
+                诊断 · 点击跳转
+              </h3>
+              <ul className="space-y-2">
                 {parsed.diagnostics.map((d, i) => (
-                  <li key={`${d.line}-${i}`} className="text-2xs leading-snug text-amber-900">
-                    <span className="font-mono text-amber-700">L{d.line}</span> {d.message}
+                  <li key={`${d.line}-${i}`}>
+                    <button
+                      type="button"
+                      onClick={() => jumpToLine(d.line)}
+                      className="block w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-amber-100/60"
+                    >
+                      <span
+                        className={`font-mono text-2xs ${
+                          d.severity === "error" ? "text-red-600" : "text-amber-700"
+                        }`}
+                      >
+                        L{d.line}
+                      </span>{" "}
+                      <span className="text-2xs leading-snug text-amber-900">
+                        {d.message}
+                      </span>
+                      <span className="mt-1 block text-2xs leading-snug text-amber-700/80">
+                        {explainDiagnostic(d.message).hint}
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>

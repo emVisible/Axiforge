@@ -1,10 +1,15 @@
 import { useState, useEffect } from "react";
 
 import { useUserCharacters } from "@/shared/hooks/useCharacters";
-import { CharacterGrid } from "@/features/character";
+import { useStarterCharacters, useStarterFork } from "@/shared/hooks/useStarterCatalog";
+import { usePagedList } from "@/shared/hooks/usePagedList";
+import OfficialDivider from "@/shared/components/starter/OfficialDivider";
+import Pagination from "@/shared/components/Pagination";
+import CharacterCard from "@/features/character/components/CharacterCard";
 import Shell from "@/shared/components/Shell";
 import {
   Button,
+  CardGrid,
   EmptyState,
   FilterToolbar,
   PageHeader,
@@ -32,6 +37,8 @@ export default function MyCharactersPage() {
     isLoading,
     error,
   } = useUserCharacters(getCreatorId());
+  const starter = useStarterCharacters();
+  const { fork, forkingId } = useStarterFork("character", routes.characters.detail);
 
   const filtered =
     allCharacters?.filter((c) => {
@@ -44,15 +51,24 @@ export default function MyCharactersPage() {
         c.tags.some((t) => t.name.toLowerCase().includes(term))
       );
     }) || [];
-
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const visible = filtered.slice(0, visibleCount);
-  const hasMore = visibleCount < filtered.length;
+  const official = (starter.data ?? []).filter((c) => {
+    if (!debouncedSearch) return true;
+    const term = debouncedSearch.toLowerCase();
+    return (
+      c.name.toLowerCase().includes(term) ||
+      (c.character_data?.anchor?.summary ?? "").toLowerCase().includes(term)
+    );
+  });
+  const paged = usePagedList(filtered, PAGE_SIZE);
   /** 四态互斥（错误压过空态）；判定逻辑与用例见 shared/lib/queryState.ts */
-  const state = resolveQueryState({ isLoading, error, count: filtered.length });
+  const state = resolveQueryState({
+    isLoading: isLoading || starter.isLoading,
+    error: error ?? starter.error,
+    count: filtered.length + official.length,
+  });
 
   useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
+    paged.setPage(1);
   }, [debouncedSearch]);
 
   return (
@@ -61,7 +77,7 @@ export default function MyCharactersPage() {
         title="我的角色"
         description={
           allCharacters
-            ? `${filtered.length} 个角色`
+            ? `${filtered.length} 个我的角色 · ${official.length} 个官方`
             : "管理和编辑你创建的角色"
         }
         action={
@@ -103,22 +119,30 @@ export default function MyCharactersPage() {
           </EmptyState>
         }
       >
-        <CharacterGrid characters={visible} showStatus />
-        <div className="mt-8 text-center">
-          {hasMore && (
-            <Button
-              variant="secondary"
-              onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-            >
-              加载更多（{filtered.length - visibleCount} 个剩余）
-            </Button>
+        <CardGrid stagger density="portrait">
+          {paged.page === 1 &&
+            official.map((c) => (
+            <CharacterCard
+              key={c.id}
+              character={c}
+              official
+              forking={forkingId === c.id}
+              onFork={() => fork(c.id)}
+            />
+          ))}
+          {paged.page === 1 && official.length > 0 && filtered.length > 0 && (
+            <OfficialDivider hint="官方只读，可查看详情或 Fork 为副本" />
           )}
-          {!hasMore && filtered.length > PAGE_SIZE && (
-            <p className="text-sm text-ink-muted/50">
-              已显示全部 {filtered.length} 个角色
-            </p>
-          )}
-        </div>
+          {paged.pageItems.map((c) => (
+            <CharacterCard key={c.id} character={c} showStatus />
+          ))}
+        </CardGrid>
+        <Pagination
+          page={paged.page}
+          pageCount={paged.pageCount}
+          total={paged.total}
+          onChange={paged.setPage}
+        />
       </QueryStatePanel>
     </Shell>
   );

@@ -18,7 +18,8 @@
         {
           "op": "bg",
           "image": "scenes/parity-under.png",
-          "transition": null
+          "transition": null,
+          "layer": null
         },
         {
           "op": "bgm",

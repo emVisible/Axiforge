@@ -147,6 +147,8 @@ async def test_compile_instruction_set_v1(client: AsyncClient):
 
     script = [
         {"op": "bg", "image": "/uploads/bg.png"},
+        {"op": "bgm", "track": "group:rain-piano", "loop": True},
+        {"op": "ambience", "track": "/uploads/rain.mp3", "volume": 0.4},
         {"op": "transition", "kind": "fade", "ms": 400},
         {"op": "camera", "action": "zoom", "scale": 1.3, "ms": 300},
         {"op": "fx", "effect": "rain", "ms": 1000},
@@ -169,6 +171,8 @@ async def test_compile_instruction_set_v1(client: AsyncClient):
     ops = [i["op"] for i in beat["script"]]
     assert ops == [
         "bg",
+        "bgm",
+        "ambience",
         "transition",
         "camera",
         "fx",
@@ -177,6 +181,10 @@ async def test_compile_instruction_set_v1(client: AsyncClient):
         "move",
         "say",
     ]
+    ambience = next(i for i in beat["script"] if i["op"] == "ambience")
+    assert ambience["track"] == "/uploads/rain.mp3" and ambience["volume"] == 0.4
+    bgm = next(i for i in beat["script"] if i["op"] == "bgm")
+    assert bgm["track"] == "group:rain-piano" and bgm["loop"] is True
     camera = next(i for i in beat["script"] if i["op"] == "camera")
     assert camera["action"] == "zoom" and camera["scale"] == 1.3
     narration = next(i for i in beat["script"] if i["op"] == "narration")

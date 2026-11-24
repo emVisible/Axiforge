@@ -60,6 +60,8 @@ class CharacterData(BaseModel):
     bond: Bond = Field(default_factory=Bond)
     # 表情差分组（桥5）：{ 表情key: 图片路径 }，供演出 show(char, expr) 直连立绘
     sprites: Optional[Dict[str, str]] = None
+    # 卡片头像：取材（主立绘/某个差分）与裁剪焦点；缺席时前端回退主立绘或 neutral
+    avatar: Optional[Dict[str, Any]] = None
 
 
 class CharacterCreate(BaseModel):
@@ -86,6 +88,8 @@ class CharacterResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     image_path: Optional[str] = None
+    catalog_key: Optional[str] = None
+    catalog_version: Optional[str] = None
     view_count: int = 0
 
     class Config:

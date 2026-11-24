@@ -49,7 +49,7 @@ export default function TransportBar({
         </TransportBtn>
         <button
           type="button"
-          title={isPlaying ? "暂停预览" : "连续预览"}
+          title={isPlaying ? "暂停预览（Space）" : "连续预览（Space）"}
           onClick={onTogglePlay}
           className="mx-1 flex h-7 w-7 items-center justify-center rounded-md bg-border-strong text-ink transition-colors hover:bg-ink-faint"
         >

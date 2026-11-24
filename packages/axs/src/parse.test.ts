@@ -239,6 +239,14 @@ describe("roundtrip", () => {
     `# A
 堰纱(smile): 你好
 @hide 堰纱`,
+    `# 雨夜 @stage(巷口)
+@bg bg:echo/exterior
+@bg overlay:fog
+@bgm audio-group:rain-piano loop
+@ambience audio-amb:rain volume=0.4
+@se audio-se:brass-bell
+路人: 天气不错
+@ambience none`,
   ];
 
   for (const sample of samples) {
@@ -306,12 +314,36 @@ describe("指令取值不在合法集合里时不许静默通过（演出层三�
     const w = warns("# 拍\n@transition banana\n", "转场种类");
     expect(w).toHaveLength(1);
     expect(w[0]!.severity).toBe("warning");
-    expect(w[0]!.message).toContain("fade / dissolve / wipe / cut");
+    expect(w[0]!.message).toContain("fade / dissolve / wipe / iris / cut");
+  });
+
+  it("`@bg ... layer=front` 进 IR，未知图层给警告", () => {
+    const doc = parseAxs("# 拍\n@bg /media/a.jpg layer=front\n");
+    expect(doc.beats[0]!.script[0]).toMatchObject({
+      op: "bg",
+      image: "/media/a.jpg",
+      layer: "front",
+    });
+    expect(
+      parseAxs("# 拍\n@bg /media/a.jpg layer=sideways\n").diagnostics.some((d) =>
+        d.message.includes("图层"),
+      ),
+    ).toBe(true);
+  });
+
+  it("iris / flash_black / letterbox 是合法效果，不报警", () => {
+    const doc = parseAxs(
+      "# 拍\n@transition iris 600\n@fx flash_black 200\n@fx letterbox\n@fx none\n",
+    );
+    const values = doc.diagnostics.filter((d) =>
+      d.message.includes("不在可用列表里"),
+    );
+    expect(values).toEqual([]);
   });
 
   it("`@fx` 的未知特效与 `@camera` 的未知动作同形处理", () => {
     expect(warns("# 拍\n@fx disco\n", "特效")).toHaveLength(1);
-    expect(warns("# 拍\n@fx disco\n", "特效")[0]!.message).toContain("flash / rain / snow / sakura / none");
+    expect(warns("# 拍\n@fx disco\n", "特效")[0]!.message).toContain("flash / flash_black / letterbox / rain / snow / sakura / none");
     expect(warns("# 拍\n@camera wiggle\n", "镜头动作")).toHaveLength(1);
     expect(warns("# 拍\n@camera wiggle\n", "镜头动作")[0]!.message).toContain("zoom / pan / shake / reset");
   });

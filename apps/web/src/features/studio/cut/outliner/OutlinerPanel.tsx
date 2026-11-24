@@ -22,9 +22,10 @@ import type { ProjectMetaPatch } from "@axiforge/editor-core";
 import type { ProjectRoleOption } from "../../flow/types";
 import NexusSendAction from "./NexusSendAction";
 import OutlinerSection, { OutlinerRow } from "./OutlinerSection";
+import AudioSection from "./AudioSection";
 import { routes } from "@/shared/lib/routes";
 
-type SectionKey = "beats" | "scenes" | "roles" | "assets" | "project";
+type SectionKey = "beats" | "scenes" | "roles" | "audio" | "assets" | "project";
 
 interface OutlinerPanelProps {
   project: ProjectResponse;
@@ -38,6 +39,7 @@ interface OutlinerPanelProps {
   itemRefs: { id: string; asset_id: string; name: string }[];
   onAddScene: (title: string) => void | Promise<void>;
   onImportScene: (assetId: string) => void | Promise<void>;
+  onInsertAudio: (kind: "bgm" | "se" | "ambience", src: string) => void;
   onDeleteScene: (sceneId: string) => void | Promise<void>;
   onAddRole: (characterId: string, name: string) => void | Promise<void>;
   onRemoveRole: (roleId: string) => void | Promise<void>;
@@ -63,6 +65,7 @@ export default function OutlinerPanel({
   itemRefs,
   onAddScene,
   onImportScene,
+  onInsertAudio,
   onDeleteScene,
   onAddRole,
   onRemoveRole,
@@ -76,11 +79,7 @@ export default function OutlinerPanel({
   onProjectPatch,
 }: OutlinerPanelProps) {
   const [open, setOpen] = useState<Record<SectionKey, boolean>>({
-    beats: true,
-    scenes: true,
-    roles: false,
-    assets: false,
-    project: false,
+    beats: true, scenes: true, roles: false, audio: true, assets: false, project: false,
   });
   const [beatQuery, setBeatQuery] = useState("");
   const [newSceneTitle, setNewSceneTitle] = useState("");
@@ -373,6 +372,7 @@ export default function OutlinerPanel({
           </div>
         </OutlinerSection>
 
+        <AudioSection open={open.audio} onToggle={() => toggle("audio")} projectId={project.id} onInsertAudio={onInsertAudio} />
         <OutlinerSection
           title="道具"
           icon={<Package className="h-3 w-3 text-accent-soft" />}

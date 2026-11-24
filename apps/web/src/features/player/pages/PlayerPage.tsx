@@ -8,6 +8,7 @@ import {
   BookOpen,
   Circle,
   Clock,
+  FastForward,
   GitBranch,
   Image as ImageIcon,
   Menu,
@@ -58,14 +59,12 @@ import {
   isLineRead,
   markLineRead,
 } from "@/shared/lib/playerReadState";
-import { expressionLabel } from "@/shared/lib/expressions";
 import { getImageUrl } from "@/shared/lib/imageUrl";
 import { routes } from "@/shared/lib/routes";
 import {
   type Stage,
   EMPTY_STAGE,
   foldStage,
-  extractOneShots,
 } from "../lib/stage";
 import { renderRich, stripRich } from "../lib/richText";
 import FxLayer from "../components/FxLayer";
@@ -77,6 +76,10 @@ import CodexPanel, { TermTipPopover } from "../components/CodexPanel";
 import RouteReplayPanel from "../components/RouteReplayPanel";
 import TimelinePanel from "../components/TimelinePanel";
 import PlayerStatePanel from "../components/PlayerStatePanel";
+import { usePlayerAudio } from "../hooks/usePlayerAudio";
+import ReaderDialogue from "../components/ReaderDialogue";
+import ReaderChoices from "../components/ReaderChoices";
+import StageView from "../components/StageView";
 import { playerTheme, playerScreenClass } from "@/shared/lib/playerTheme";
 import PlayerHudBrand from "@/shared/components/PlayerHudBrand";
 import UserAccountMenu from "@/shared/components/UserAccountMenu";
@@ -88,11 +91,6 @@ import {
   type RouteHistory,
 } from "@/shared/lib/routeHistory";
 
-const POSITION_CLASS: Record<string, string> = {
-  left: "left-[18%] -translate-x-1/2",
-  center: "left-1/2 -translate-x-1/2",
-  right: "right-[18%] translate-x-1/2",
-};
 
 type Overlay =
   | null
@@ -179,6 +177,7 @@ export default function PlayerPage() {
   const [showHud, setShowHud] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [autoMode, setAutoMode] = useState(false);
+  const [skipMode, setSkipMode] = useState(false);
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -188,83 +187,14 @@ export default function PlayerPage() {
   const stageRef = useRef<Stage>(EMPTY_STAGE);
   stageRef.current = stage;
 
-  // ---------- 音频（bgm 循环 + se/voice 一次性）----------
-  const bgmRef = useRef<HTMLAudioElement | null>(null);
-  const bgmTrackRef = useRef<string | null>(null);
-  const voiceRef = useRef<HTMLAudioElement | null>(null);
-
-  const playOneShot = useCallback((url: string, volume?: number) => {
-    const src = getImageUrl(url);
-    if (!src) return;
-    const vol = volume ?? settingsRef.current.seVolume;
-    try {
-      const a = new Audio(src);
-      a.volume = vol;
-      void a.play().catch(() => {});
-    } catch {
-      /* 资产缺失时静默 */
-    }
-  }, []);
-
-  const syncBgm = useCallback((track: string | null) => {
-    if (track === bgmTrackRef.current) return;
-    bgmTrackRef.current = track;
-    if (bgmRef.current) {
-      bgmRef.current.pause();
-      bgmRef.current = null;
-    }
-    const src = getImageUrl(track || undefined);
-    if (!src) return;
-    try {
-      const a = new Audio(src);
-      a.loop = true;
-      a.volume = settingsRef.current.bgmVolume;
-      void a.play().catch(() => {});
-      bgmRef.current = a;
-    } catch {
-      /* 忽略 */
-    }
-  }, []);
-
-  const playOneShotsFromDirectives = useCallback(
-    (v: StoryView) => {
-      const { se, voice } = extractOneShots(v.directives);
-      se.forEach((s) => playOneShot(s));
-      if (voice !== null) {
-        if (voiceRef.current) voiceRef.current.pause();
-        const src = getImageUrl(voice || undefined);
-        if (src) {
-          try {
-            const a = new Audio(src);
-            a.volume = settingsRef.current.voiceVolume;
-            void a.play().catch(() => {});
-            voiceRef.current = a;
-          } catch {
-            /* 忽略 */
-          }
-        }
-      }
-      if (v.waiting === "say" && v.line?.voice)
-        playOneShot(v.line.voice, settingsRef.current.voiceVolume);
-    },
-    [playOneShot],
+  const { playOneShot, syncStageAudio, playOneShotsFromDirectives } = usePlayerAudio(
+    settingsRef,
+    settings,
   );
-
-  // 音量设置变更时同步到正在播放的 BGM
-  useEffect(() => {
-    if (bgmRef.current) bgmRef.current.volume = settings.bgmVolume;
-  }, [settings.bgmVolume]);
 
   useEffect(() => {
     if (projectId) savePlayerSettings(projectId, settings);
   }, [projectId, settings]);
-
-  useEffect(() => {
-    return () => {
-      bgmRef.current?.pause();
-      voiceRef.current?.pause();
-    };
-  }, []);
 
   // 记录当前 say 行到回顾
   const pushBacklog = useCallback((v: StoryView | null) => {
@@ -317,12 +247,12 @@ export default function PlayerPage() {
       const next = foldStage(stageRef.current, v.directives);
       setStage(next);
       trackUnlocks(next);
-      syncBgm(next.bgm);
+      syncStageAudio(next);
       playOneShotsFromDirectives(v);
       setView(v);
       if (projectId) showAchievementUnlocks(v, projectId);
     },
-    [syncBgm, playOneShotsFromDirectives, trackUnlocks, projectId, showAchievementUnlocks],
+    [syncStageAudio, playOneShotsFromDirectives, trackUnlocks, projectId, showAchievementUnlocks],
   );
 
   const codexSyncRef = useRef<string>("{}");
@@ -356,11 +286,11 @@ export default function PlayerPage() {
       setRtState(state);
       setStage(next);
       trackUnlocks(next);
-      syncBgm(next.bgm);
+      syncStageAudio(next);
       playOneShotsFromDirectives(v);
       setView(v);
     },
-    [syncBgm, playOneShotsFromDirectives, trackUnlocks],
+    [syncStageAudio, playOneShotsFromDirectives, trackUnlocks],
   );
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -409,11 +339,11 @@ export default function PlayerPage() {
     const next = foldStage(EMPTY_STAGE, v.directives);
     setRtState(state);
     setStage(next);
-    syncBgm(next.bgm);
+    syncStageAudio(next);
     setView(v);
     setBacklog([]);
     setSaveOffer(null);
-  }, [pkg, saveOffer, syncBgm, fetchCodex]);
+  }, [pkg, saveOffer, syncStageAudio, fetchCodex]);
 
   const restartFresh = useCallback(async () => {
     if (!pkg) return;
@@ -504,9 +434,8 @@ export default function PlayerPage() {
     }
     const fullText = view.line.text;
     const skip =
-      settings.skipRead &&
-      currentLineKey &&
-      isLineRead(projectId, currentLineKey);
+      skipMode ||
+      (settings.skipRead && currentLineKey && isLineRead(projectId, currentLineKey));
 
     if (view.line.rich || skip) {
       setDisplayedText(fullText);
@@ -531,7 +460,7 @@ export default function PlayerPage() {
       }
     }, speed);
     return () => clearInterval(timer);
-  }, [view, settings.textSpeedMs, settings.skipRead, projectId, currentLineKey]);
+  }, [view, settings.textSpeedMs, settings.skipRead, projectId, currentLineKey, skipMode]);
 
   // ---------- wait 指令：自动推进 ----------
   useEffect(() => {
@@ -543,13 +472,27 @@ export default function PlayerPage() {
 
   // ---------- 自动模式 ----------
   useEffect(() => {
-    if (autoMode && textComplete && !isTyping && view?.waiting === "say") {
+    if (autoMode && !skipMode && textComplete && !isTyping && view?.waiting === "say") {
       autoTimerRef.current = setTimeout(() => doProceed(), settings.autoDelayMs);
     }
     return () => {
       if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
     };
-  }, [autoMode, textComplete, isTyping, view, doProceed, settings.autoDelayMs]);
+  }, [autoMode, skipMode, textComplete, isTyping, view, doProceed, settings.autoDelayMs]);
+
+  // ---------- 跳过模式：只在正文推进，遇到选项/结局/面板自动停下 ----------
+  useEffect(() => {
+    if (!skipMode) return;
+    if (overlay || showStatePanel) return;
+    if (view?.waiting === "choice" || rtState?.status === "ended") {
+      setSkipMode(false);
+      return;
+    }
+    if (view?.waiting === "say" && textComplete && !isTyping) {
+      const t = setTimeout(() => doProceed(), 120);
+      return () => clearTimeout(t);
+    }
+  }, [skipMode, overlay, showStatePanel, view, textComplete, isTyping, doProceed, rtState?.status]);
 
   // ---------- 全屏 ----------
   const toggleFullscreen = useCallback(() => {
@@ -631,13 +574,13 @@ export default function PlayerPage() {
       setRtState(state);
       setStage(next);
       trackUnlocks(next);
-      syncBgm(next.bgm);
+      syncStageAudio(next);
       setView(v);
       setBacklog([]);
       setOverlay(null);
       setSaveOffer(null);
     },
-    [pkg, saveSlots, trackUnlocks, syncBgm, fetchCodex],
+    [pkg, saveSlots, trackUnlocks, syncStageAudio, fetchCodex],
   );
 
   const deleteSaveSlot = useCallback(
@@ -698,6 +641,12 @@ export default function PlayerPage() {
       if (e.key === "a" || e.key === "A") {
         e.preventDefault();
         setAutoMode((p) => !p);
+        setSkipMode(false);
+      }
+      if (e.key === "s" || e.key === "S") {
+        e.preventDefault();
+        setSkipMode((p) => !p);
+        setAutoMode(false);
       }
     };
     window.addEventListener("keydown", handler);
@@ -955,6 +904,20 @@ export default function PlayerPage() {
     return list;
   })();
 
+  const stageSprites = displaySprites.flatMap(({ id, position, expression }) => {
+    const src = resolveSprite(id, expression);
+    if (!src) return [];
+    return [
+      {
+        id,
+        position,
+        src,
+        name: charById[id]?.name || "",
+        active: id === speakerId,
+      },
+    ];
+  });
+
   return (
     <div
       ref={containerRef}
@@ -964,41 +927,20 @@ export default function PlayerPage() {
         if (e.target === e.currentTarget) onAdvanceClick();
       }}
     >
-      {/* 舞台层：背景 + 立绘，受镜头（缩放/平移/震屏）作用 */}
-      <div className="absolute inset-0 z-0" style={cameraStyle}>
-        <div
-          key={`shake-${stage.shakeSeq}`}
-          className={stage.shakeSeq > 0 ? "fx-shake absolute inset-0" : "absolute inset-0"}
-          style={{ ["--shake" as string]: `${stage.shakeIntensity}px` }}
-        >
-          <div className="absolute inset-0" style={backgroundStyle} />
-          {/* 在场立绘 */}
-          {displaySprites.map(({ id, position, expression }) => {
-            const src = resolveSprite(id, expression);
-            const active = id === speakerId;
-            if (!src) return null;
-            return (
-              <div
-                key={id}
-                className={`absolute bottom-[150px] transition-[left,opacity,transform] duration-300 ${POSITION_CLASS[position] || POSITION_CLASS.center}`}
-              >
-                <img
-                  src={src}
-                  alt={charById[id]?.name || ""}
-                  className={`max-h-[62vh] w-auto object-contain drop-shadow-2xl transition-[opacity,filter] duration-300 ${active ? "opacity-100" : "opacity-55 saturate-[0.7]"}`}
-                />
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <StageView
+        stage={stage}
+        backgroundStyle={backgroundStyle}
+        cameraStyle={cameraStyle}
+        sprites={stageSprites}
+      />
 
       {/* 全屏特效 + 转场层 */}
       <FxLayer stage={stage} />
 
       {/* HUD */}
       <div
-        className="absolute top-0 left-0 right-0 h-16 z-30"
+        className="absolute top-0 left-0 right-0 z-30"
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
         onMouseEnter={() => setShowHud(true)}
         onMouseLeave={() => setShowHud(false)}
       >
@@ -1022,11 +964,18 @@ export default function PlayerPage() {
                 自动
               </span>
             )}
+            {skipMode && (
+              <span className="flex items-center gap-1 text-xs text-white/30 animate-pulse">
+                <FastForward className="h-3 w-3" strokeWidth={1.75} />
+                跳过
+              </span>
+            )}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 setAutoMode(!autoMode);
+                setSkipMode(false);
               }}
               className={`text-xs ${autoMode ? "text-white/50" : "text-white/15 hover:text-white/40"}`}
               aria-label={autoMode ? "关闭自动模式" : "开启自动模式"}
@@ -1085,7 +1034,7 @@ export default function PlayerPage() {
 
       {/* 锚点标记（结局桥段） */}
       {currentBeat?.isEnding && (
-        <div className="absolute top-20 left-1/2 z-20 -translate-x-1/2 text-center">
+        <div className="absolute top-20 left-1/2 z-30 -translate-x-1/2 text-center">
           <Anchor className="mx-auto h-5 w-5 animate-pulse text-amber-400/50" strokeWidth={1.75} />
           {currentBeat.endingLabel && (
             <p className="mt-2 text-xs tracking-widest text-amber-400/40">
@@ -1097,7 +1046,7 @@ export default function PlayerPage() {
 
       {/* 旁白 */}
       {isNarration && (
-        <div className="absolute inset-0 flex items-center justify-center z-10 px-12">
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center px-12">
           <div className="max-w-lg text-center">
             <p className="text-white/60 text-lg leading-relaxed font-light">
               {line?.rich
@@ -1243,67 +1192,34 @@ export default function PlayerPage() {
 
       {/* 对话框 */}
       {isDialogue && (
-        <div
-          className="relative z-30 mx-auto w-full max-w-3xl mb-10 px-6"
-          onClick={(e) => {
-            e.stopPropagation();
-            onAdvanceClick();
+        <ReaderDialogue
+          speaker={line?.speaker ?? ""}
+          expression={speakerExpression}
+          isTyping={isTyping}
+          textComplete={textComplete}
+          autoMode={autoMode}
+          skipMode={skipMode}
+          onAdvance={onAdvanceClick}
+          onToggleAuto={() => {
+            setAutoMode((p) => !p);
+            setSkipMode(false);
           }}
+          onToggleSkip={() => {
+            setSkipMode((p) => !p);
+            setAutoMode(false);
+          }}
+          onOpenBacklog={() => openOverlay("backlog")}
+          onOpenSave={() => openOverlay("save")}
         >
-          <div className="bg-black/70 backdrop-blur-xl border border-white/5 rounded-2xl p-6">
-            <div className="flex items-center gap-2 mb-3">
-              {speakerExpression && (
-                <span className="rounded-md bg-white/5 px-2 py-0.5 text-3xs text-white/40 tracking-wide">
-                  {expressionLabel(speakerExpression)}
-                </span>
-              )}
-              <span className="text-white/50 font-medium text-sm tracking-wider">
-                {line?.speaker}
-              </span>
-            </div>
-            <p className="text-white/80 text-lg leading-relaxed min-h-[3em]">
-              {line?.rich
-                ? renderRich(displayedText, true, richOpts)
-                : renderRich(displayedText, false, richOpts)}
-              {isTyping && (
-                <span className="inline-block w-0.5 h-5 bg-white/30 ml-0.5 animate-pulse" />
-              )}
-            </p>
-            {textComplete && (
-              <div className="mt-4 text-right">
-                <span className="text-white/70 text-xs animate-pulse">空格继续</span>
-              </div>
-            )}
-          </div>
-        </div>
+          {line?.rich
+            ? renderRich(displayedText, true, richOpts)
+            : renderRich(displayedText, false, richOpts)}
+        </ReaderDialogue>
       )}
 
       {/* 分支选项 */}
       {showChoices && (
-        <div
-          className="relative z-30 mx-auto w-full max-w-lg mb-10 px-6 animate-fade-in"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="space-y-2">
-            {(view.choices ?? []).length === 0 ? (
-              <p className="text-center text-sm text-white/40">分支无选项</p>
-            ) : (
-              view.choices!.map((choice) => (
-                <button
-                  key={choice.index}
-                  onClick={() => doChoose(choice.index)}
-                  disabled={choice.disabled}
-                  className={`w-full text-left px-5 py-3.5 rounded-xl border transition-colors duration-300 ${choice.disabled ? "bg-white/[0.02] border-white/5 text-white/10 cursor-not-allowed" : "bg-white/[0.03] border-white/5 text-white/60 hover:bg-white/[0.06] hover:border-white/10 hover:text-white/80"}`}
-                >
-                  <span className="text-white/15 text-xs font-mono mr-3">
-                    {choice.index + 1}.
-                  </span>
-                  <span className="text-sm">{choice.label}</span>
-                </button>
-              ))
-            )}
-          </div>
-        </div>
+        <ReaderChoices choices={view.choices ?? []} onChoose={doChoose} />
       )}
 
       {achievementToast && (

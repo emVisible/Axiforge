@@ -65,6 +65,7 @@ const StoryEditPage = lazy(() => import("@/features/character/pages/StoryEditPag
 const DocsLayout = lazy(() => import("@/features/docs/layouts/DocsLayout"));
 const DocsIndexPage = lazy(() => import("@/features/docs/pages/DocsIndexPage"));
 const DocArticlePage = lazy(() => import("@/features/docs/pages/DocArticlePage"));
+const TutorialStartPage = lazy(() => import("@/features/tutorial/pages/TutorialStartPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -141,6 +142,8 @@ export default function App() {
               <Route path="/docs" element={<DocsIndexPage />} />
               <Route path="/docs/*" element={<DocArticlePage />} />
             </Route>
+
+            <Route path="/tutorials/echo" element={<TutorialStartPage />} />
 
             <Route path="/" element={<Navigate to={APP_HOME} replace />} />
             <Route path="*" element={<Navigate to={APP_HOME} replace />} />

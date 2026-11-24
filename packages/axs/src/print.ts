@@ -7,7 +7,7 @@ import type {
   Instruction,
 } from "@axiforge/core";
 import type { AxsBeat, AxsDiagnostic, AxsDocument, AxsEdge } from "./types";
-import { slugifyTitle } from "./parse";
+import { looksLikeDialogue, slugifyTitle } from "./parse";
 import { printLiteral } from "./condition";
 
 const OP_PRINT: Record<ComparisonOperator, string> = {
@@ -95,7 +95,13 @@ function printEffect(effect: Effect): string {
 
 /** 旁白行的转义，唯一一份：开头会被误认成指令的行加 `\`（`parse.ts` 的 `\` 分支认这个） */
 function printNarrationLine(text: string): string[] {
-  return [text.includes("\n") || /^[@>#\\]/.test(text) ? `\\${text}` : text];
+  // 像对白的旁白必须保留行首反斜杠：否则 `注意: …` 回读会被解析成「注意」说的话，
+  // 打印一轮就换了结构（文档示例 `\注意: …` 就是这条判据的载体）。
+  return [
+    text.includes("\n") || /^[@>#\\]/.test(text) || looksLikeDialogue(text)
+      ? `\\${text}`
+      : text,
+  ];
 }
 
 function printInstruction(
@@ -104,11 +110,17 @@ function printInstruction(
   beats: AxsBeat[],
 ): string[] {
   switch (instr.op) {
-    case "bg":
-      return [`@bg ${instr.image}${instr.transition ? ` ${instr.transition}` : ""}`];
+    case "bg": {
+      const layer = instr.layer && instr.layer !== "back" ? ` layer=${instr.layer}` : "";
+      return [`@bg ${instr.image}${layer}${instr.transition ? ` ${instr.transition}` : ""}`];
+    }
     case "bgm":
       return [
         `@bgm ${instr.track ?? ""}${instr.loop ? " loop" : ""}`.trim(),
+      ];
+    case "ambience":
+      return [
+        `@ambience ${instr.track ?? "none"}${instr.volume != null ? ` volume=${instr.volume}` : ""}`,
       ];
     case "se":
       return [`@se ${instr.sound}`];
@@ -204,12 +216,22 @@ function printBeatBody(
   const script = beat.script.filter((s) => s.op !== "choice");
   for (let i = 0; i < script.length; i++) {
     const instr = script[i]!;
+    const next = script[i + 1];
     if (
       instr.op === "show" &&
-      script[i + 1]?.op === "say" &&
-      instr.expression
+      next?.op === "say" &&
+      instr.expression &&
+      /*
+       * 简写 `角色(表情): 台词` 表达不了位置，也表达不了「立绘是 A、说话的是 B」。
+       * 原条件只看「有表情 + 下一条是 say」，于是：
+       * ① `@show 堰纱 calm left` 被印成 `堰纱(calm): …`，位置 left 静默丢失；
+       * ② `@show 甲 smile` 后接 `乙: …` 会印成 `乙(smile): …`——把甲的表情扣到乙头上。
+       * 这两种都属于「打印改变了结构」，由 doc-examples 的往返判据逮住。
+       */
+      !instr.position &&
+      next.characterId === instr.characterId
     ) {
-      const say = script[i + 1] as Extract<Instruction, { op: "say" }>;
+      const say = next as Extract<Instruction, { op: "say" }>;
       const name = say.speaker ?? reverseRole(instr.characterId, roles);
       out.push(`${name}(${instr.expression}): ${say.text}`);
       i++;

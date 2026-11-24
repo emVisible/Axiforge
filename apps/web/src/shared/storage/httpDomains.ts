@@ -20,7 +20,6 @@ import type {
   StoredAchievement,
   StoredAssetItem,
   StoredAssetScene,
-  StoredCharacter,
   StorageResult,
   UnlockedAchievement,
   VisibilityScope,
@@ -69,6 +68,8 @@ const toStoredItem = (r: AssetItemResponse): StoredAssetItem => ({
   isPublic: r.is_public ?? false,
   authorId: r.author_id ?? null,
   updatedAt: r.updated_at,
+  catalogKey: r.catalog_key ?? null,
+  catalogVersion: r.catalog_version ?? null,
 });
 
 const itemBody = (i: StoredAssetItem, creatorId: string) => ({
@@ -94,9 +95,17 @@ const toStoredScene = (r: AssetSceneResponse): StoredAssetScene => ({
   rules: r.rules ?? null,
   tags: r.tags ?? [],
   nodeTemplates: r.node_templates ?? [],
+  states: (r.states ?? []).map((state) => ({
+    key: state.key,
+    name: state.name,
+    imagePath: state.image_path,
+    ...(state.description ? { description: state.description } : {}),
+  })),
   imagePath: r.image_path ?? null,
   isPublic: r.is_public ?? false,
   authorId: r.author_id ?? null,
+  catalogKey: r.catalog_key ?? null,
+  catalogVersion: r.catalog_version ?? null,
   updatedAt: r.updated_at,
 });
 
@@ -110,6 +119,12 @@ const sceneBody = (s: StoredAssetScene, creatorId: string) => ({
   rules: s.rules,
   tags: [...s.tags],
   node_templates: [...s.nodeTemplates],
+  states: (s.states ?? []).map((state) => ({
+    key: state.key,
+    name: state.name,
+    image_path: state.imagePath,
+    ...(state.description ? { description: state.description } : {}),
+  })),
   image_path: s.imagePath,
   is_public: s.isPublic,
   author_id: s.authorId ?? creatorId,
@@ -372,23 +387,4 @@ export async function httpListUnlocked(
   } catch (e) {
     return fail(e, "player_achievements", projectId);
   }
-}
-
-/** 传输态 Character → 存储态 StoredCharacter（字段显式映射，缺省即声明缺省） */
-export function toStoredCharacter(c: {
-  id: string | number;
-  name: string;
-  character_data?: unknown;
-  image_path?: string | null;
-  author_id?: string | null;
-  is_public?: boolean | null;
-}): StoredCharacter {
-  return {
-    id: String(c.id),
-    name: c.name,
-    characterData: (c.character_data ?? {}) as Record<string, unknown>,
-    imagePath: c.image_path ?? null,
-    isPublic: c.is_public ?? false,
-    authorId: c.author_id ?? null,
-  };
 }

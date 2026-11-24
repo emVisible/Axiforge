@@ -29,6 +29,8 @@ import type {
 } from "@/shared/types/project";
 import { useProjectOutliner } from "../cut/hooks/useProjectOutliner";
 import { useCanvasView } from "./useCanvasView";
+import { persistNarrative } from "./saveNarrative";
+import { useSaveShortcut } from "./useSaveShortcut";
 import {
   conditionGroupFromItems,
   canvasSnapshotFromKernel,
@@ -244,12 +246,15 @@ export function useProjectEditor(id: string) {
   const openWriterAtSelection = useCallback(() => {
     const warns: AxsDiagnostic[] = [];
     const projected = projectAxsFromCanvasState(warns);
-    setAxsSource(projected);
-    setProjectionNotice(noticeFor(warns));
-    setAxsDirty(false);
+    /* 剧本有未保存编辑时不要用画布投影盖掉它：原实现无条件覆盖，切视图回来那段字就没了。 */
+    if (!axsDirty) {
+      setAxsSource(projected);
+      setProjectionNotice(noticeFor(warns));
+      setAxsDirty(false);
+    }
     if (selectedNode) {
       const line = beatLineForNode(
-        projected,
+        axsDirty ? axsSource : projected,
         rolesMap,
         selectedNode.id,
         (selectedNode.data.title as string) || undefined,
@@ -257,7 +262,7 @@ export function useProjectEditor(id: string) {
       if (line) setWriterScrollLine(line);
     }
     setEditorMode("writer");
-  }, [projectAxsFromCanvasState, rolesMap, selectedNode]);
+  }, [projectAxsFromCanvasState, rolesMap, selectedNode, axsDirty, axsSource]);
 
   const showToast = (m: string, t: "success" | "error" = "success") => {
     setToast({ message: m, type: t });
@@ -684,27 +689,11 @@ export function useProjectEditor(id: string) {
     return () => window.removeEventListener("keydown", h);
   }, [undo, selectedNode, selectedEdge, handleDeleteEdge, editorMode]);
 
-  /** 传输态载荷 → L4 原子保存（HTTP/SQLite 实现共用） */
   const dispatchSaveNarrative = useCallback(
     async (payload: NarrativeSyncRequest, axsSourceOverride?: string | null) => {
       const p = providerRef.current;
-      if (!p || !id) return;
-      await p.saveNarrative(id, {
-        axsSource: axsSourceOverride ?? payload.axs_source ?? null,
-        nodes: payload.nodes.map((n) => ({
-          id: String(n.id),
-          stageId: n.stage_id ?? null,
-          editorData: (n.editor_data ?? {}) as Record<string, unknown>,
-          narrativeData: (n.narrative_data ?? {}) as Record<string, unknown>,
-          sortOrder: n.sort_order ?? 0,
-        })),
-        edges: payload.edges.map((e) => ({
-          id: `${e.source_node_id}-${e.target_node_id}`,
-          source: String(e.source_node_id),
-          target: String(e.target_node_id),
-          label: e.label ?? null,
-        })),
-      });
+      if (!p || !id) throw new Error("保存失败：存储尚未就绪");
+      await persistNarrative(p, id, payload, axsSourceOverride);
     },
     [id],
   );
@@ -744,8 +733,9 @@ export function useProjectEditor(id: string) {
       );
       await refreshProject();
       showToast("剧本已保存");
-    } catch {
-      showToast("保存失败", "error");
+    } catch (e) {
+      // 失败时**不回滚屏幕上的文本、也不 refresh**：那是用户刚写的，盖掉它等于替他删稿。
+      showToast(e instanceof Error ? e.message : "保存失败", "error");
     } finally {
       setSaving(false);
     }
@@ -818,7 +808,9 @@ export function useProjectEditor(id: string) {
 
       await dispatchSaveNarrative(
         {
-          axs_source: project.axs_source ?? "",
+          /* 用屏幕上的 `axsSource`，不用 `project.axs_source`：后者是装载/上次刷新时的快照，
+             比屏幕旧一版时会把用户刚写的字原子覆写回去。 */
+          axs_source: axsSource,
           nodes: payloadNodes.map((n) => ({
             id: n.id,
             stage_id: n.stageId,
@@ -833,7 +825,7 @@ export function useProjectEditor(id: string) {
             label: e.label,
           })),
         },
-        project.axs_source ?? null,
+        axsSource,
       );
 
       await refreshProject();
@@ -872,6 +864,12 @@ export function useProjectEditor(id: string) {
       setSaving(false);
     }
   };
+
+  useSaveShortcut(() => {
+    if (saving) return;
+    if (editorMode === "writer") void saveWriter();
+    else void saveAll();
+  });
 
   const simTargets: SimTarget[] = selectedNode
     ? rfEdges

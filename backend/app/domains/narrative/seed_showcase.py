@@ -1,15 +1,28 @@
 # --- from services/seed_showcase.py ---
-"""官方示范内容种子（v1.5 内容战役 + v1.6 Codex 演示）"""
+"""官方起始目录与示范内容种子。"""
 
+import json
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
+from app.domains.assets.models import AssetItem, AssetScene
 from app.domains.character.models import Character
 from app.domains.narrative.models import Project
-from app.domains.character.schemas import CharacterCreate, CharacterData, Anchor, Contour, Demeanor, Psyche, Trace, Bond
+from app.domains.character.schemas import (
+    Anchor,
+    Bond,
+    CharacterCreate,
+    CharacterData,
+    Contour,
+    Demeanor,
+    Psyche,
+    Trace,
+)
 from app.domains.narrative.schemas import (
     ProjectCreate,
     ProjectNodeCreate,
@@ -19,9 +32,15 @@ from app.domains.narrative.schemas import (
     ProjectSceneCreate,
 )
 from app.domains.character.service import CharacterService
+from app.domains.assets.schemas import AssetItemCreate, AssetSceneCreate
 from app.domains.narrative.service import ProjectService
+from app.config import settings
 
 OFFICIAL_AUTHOR = "axiforge-official"
+STARTER_CATALOG_PATH = (
+    Path(__file__).resolve().parents[4] / "content" / "starter-catalog" / "manifest.json"
+)
+STARTER_PORTRAIT_NAME = "starter-yansha-front.png"
 
 SHOWCASE_TITLES = (
     "【示范】序章·交汇",
@@ -42,43 +61,193 @@ async def _official_project_exists(db: AsyncSession, title: str) -> bool:
     return row is not None
 
 
-async def _create_yansha(db: AsyncSession) -> Character:
-    existing = (
+def load_starter_catalog() -> dict[str, Any]:
+    catalog = json.loads(STARTER_CATALOG_PATH.read_text(encoding="utf-8"))
+    if not isinstance(catalog, dict) or not isinstance(catalog.get("version"), str):
+        raise ValueError(f"Starter catalog has an invalid manifest: {STARTER_CATALOG_PATH}")
+    return catalog
+
+
+async def _official_character_by_key(db: AsyncSession, key: str) -> Character | None:
+    return (
         await db.execute(
-            select(Character).where(
-                Character.name == "堰纱",
-                Character.author_id == OFFICIAL_AUTHOR,
-            )
+            select(Character)
+            .where(Character.catalog_key == key)
+            .options(selectinload(Character.tags))
         )
     ).scalar_one_or_none()
-    if existing:
-        return existing
 
-    char = await CharacterService(db).create_character(
-        CharacterCreate(
-            is_public=True,
-            character_data=CharacterData(
-                anchor=Anchor(
-                    name="堰纱",
-                    essence="背负过往、却仍在寻找答案的少女",
-                    tags=["RN", "示范角色"],
-                    summary="跨作品记忆演示用角色",
-                ),
-                contour=Contour(
-                    identity="神秘来客",
-                    first_impression="安静，目光像在打量很久以前的故人",
-                ),
-                demeanor=Demeanor(speech_style="克制、偶尔露出柔软"),
-                psyche=Psyche(desire="被理解", fear="再次被遗忘"),
-                trace=Trace(background="曾在「缘起」中与玩家相遇"),
-                bond=Bond(attitude_to_others="谨慎地敞开心扉"),
-            ),
-        )
+
+def _materialize_official_portrait(entry: dict[str, Any]) -> str:
+    """把目录里的立绘复制到静态上传目录，返回可显示的 `/uploads/...` 路径。
+
+    云端记录走 URL（浏览器态没有本地素材根目录），桌面目录另走本地落盘。
+    文件按内容比较后写入：目录升级换了图会覆盖，重复播种不产生多余写入。
+    """
+    source = STARTER_CATALOG_PATH.parents[2] / entry["portrait"]
+    raw = source.read_bytes()
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise RuntimeError(f"Starter portrait is not a PNG: {source}")
+    target = Path(settings.upload_dir) / STARTER_PORTRAIT_NAME
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.exists() or target.read_bytes() != raw:
+        target.write_bytes(raw)
+    return f"/uploads/{target.name}"
+
+
+async def _seed_starter_character(
+    db: AsyncSession, entry: dict[str, Any], version: str
+) -> Character:
+    key = entry["key"]
+    character_data = CharacterData.model_validate(entry["character_data"])
+    data = character_data.model_dump()
+    sprites = dict(data.get("sprites") or {})
+    entry_image = entry.get("image_path")
+    if entry_image:
+        image_path = entry_image
+        sprites.setdefault("neutral", entry_image)
+    else:
+        image_path = _materialize_official_portrait(entry)
+        sprites["neutral"] = image_path
+    data["sprites"] = sprites
+    existing = await _official_character_by_key(db, key)
+    if existing is None:
+        legacy = (
+            await db.execute(
+                select(Character).where(
+                    Character.name == entry["name"],
+                    Character.author_id == OFFICIAL_AUTHOR,
+                    Character.catalog_key.is_(None),
+                ).options(selectinload(Character.tags))
+            )
+        ).scalars().all()
+        if len(legacy) > 1:
+            raise RuntimeError(f"Multiple legacy official characters match catalog entry {key}")
+        existing = legacy[0] if legacy else None
+    if existing is not None and existing.author_id != OFFICIAL_AUTHOR:
+        raise RuntimeError(f"Starter catalog key collision: {key}")
+
+    tags = await CharacterService(db).tag_service.get_or_create_tags(
+        character_data.anchor.tags
     )
-    char.author_id = OFFICIAL_AUTHOR
+    if existing is None:
+        existing = Character(
+            name=entry["name"],
+            author_id=OFFICIAL_AUTHOR,
+            character_data=data,
+            is_public=True,
+            image_path=image_path,
+            tags=tags,
+        )
+        db.add(existing)
+    else:
+        existing.name = entry["name"]
+        existing.character_data = data
+        existing.is_public = True
+        existing.image_path = image_path
+        existing.tags = tags
+    existing.catalog_key = key
+    existing.catalog_version = version
+    await db.flush()
+    await CharacterService(db).tag_service.update_tag_counts([tag.id for tag in tags])
+    return existing
+
+
+async def _seed_starter_scene(
+    db: AsyncSession, entry: dict[str, Any], version: str
+) -> AssetScene:
+    key = entry["key"]
+    existing = (
+        await db.execute(select(AssetScene).where(AssetScene.catalog_key == key))
+    ).scalar_one_or_none()
+    if existing is None:
+        legacy = (
+            await db.execute(
+                select(AssetScene).where(
+                    AssetScene.name == entry["name"],
+                    AssetScene.author_id == OFFICIAL_AUTHOR,
+                    AssetScene.catalog_key.is_(None),
+                )
+            )
+        ).scalars().all()
+        if len(legacy) > 1:
+            raise RuntimeError(f"Multiple legacy official scenes match catalog entry {key}")
+        existing = legacy[0] if legacy else None
+    if existing is not None and existing.author_id != OFFICIAL_AUTHOR:
+        raise RuntimeError(f"Starter catalog key collision: {key}")
+
+    data = AssetSceneCreate(**{
+        field: value for field, value in entry.items() if field != "key"
+    }, author_id=OFFICIAL_AUTHOR, is_public=True)
+    if existing is None:
+        existing = AssetScene(**data.model_dump())
+        db.add(existing)
+    else:
+        for field, value in data.model_dump(exclude={"author_id", "is_public"}).items():
+            setattr(existing, field, value)
+        existing.is_public = True
+    existing.catalog_key = key
+    existing.catalog_version = version
+    return existing
+
+
+async def _seed_starter_item(
+    db: AsyncSession, entry: dict[str, Any], version: str
+) -> AssetItem:
+    key = entry["key"]
+    existing = (
+        await db.execute(select(AssetItem).where(AssetItem.catalog_key == key))
+    ).scalar_one_or_none()
+    if existing is None:
+        legacy = (
+            await db.execute(
+                select(AssetItem).where(
+                    AssetItem.name == entry["name"],
+                    AssetItem.author_id == OFFICIAL_AUTHOR,
+                    AssetItem.catalog_key.is_(None),
+                )
+            )
+        ).scalars().all()
+        if len(legacy) > 1:
+            raise RuntimeError(f"Multiple legacy official items match catalog entry {key}")
+        existing = legacy[0] if legacy else None
+    if existing is not None and existing.author_id != OFFICIAL_AUTHOR:
+        raise RuntimeError(f"Starter catalog key collision: {key}")
+
+    data = AssetItemCreate(**{
+        field: value for field, value in entry.items() if field != "key"
+    }, author_id=OFFICIAL_AUTHOR, is_public=True)
+    if existing is None:
+        existing = AssetItem(**data.model_dump())
+        db.add(existing)
+    else:
+        for field, value in data.model_dump(exclude={"author_id", "is_public"}).items():
+            setattr(existing, field, value)
+        existing.is_public = True
+    existing.catalog_key = key
+    existing.catalog_version = version
+    return existing
+
+
+async def seed_starter_catalog(
+    db: AsyncSession, catalog: dict[str, Any] | None = None
+) -> Character:
+    source = catalog if catalog is not None else load_starter_catalog()
+    version = source["version"]
+    characters = source["characters"]
+    scenes = source["scenes"]
+    items = source["items"]
+    if not characters or not scenes or not items:
+        raise ValueError("Starter catalog must include characters, scenes, and items")
+
+    yansha = await _seed_starter_character(db, characters[0], version)
+    for entry in scenes:
+        await _seed_starter_scene(db, entry, version)
+    for entry in items:
+        await _seed_starter_item(db, entry, version)
     await db.commit()
-    await db.refresh(char)
-    return char
+    await db.refresh(yansha, ["tags"])
+    return yansha
 
 
 async def _create_player(db: AsyncSession) -> Character:
@@ -329,12 +498,12 @@ async def seed_sg_origin(db: AsyncSession, yansha_id: UUID) -> Dict[str, str]:
         scene.id,
         {
             "title": "雨夜",
-            "speaker": "堰纱",
+            "speaker": "晏纱",
             "dialogue": "……你为什么会来这里？",
             "script": [
                 {"op": "bg", "image": "apartment_rain"},
                 {"op": "bgm", "track": "rain_piano", "loop": True},
-                {"op": "say", "speaker": "堰纱", "text": "……你为什么会来这里？"},
+                {"op": "say", "speaker": "晏纱", "text": "……你为什么会来这里？"},
                 {
                     "op": "choice",
                     "options": [
@@ -353,7 +522,7 @@ async def seed_sg_origin(db: AsyncSession, yansha_id: UUID) -> Dict[str, str]:
         {
             "title": "信任",
             "script": [
-                {"op": "say", "speaker": "堰纱", "text": "……谢谢。我会记住今晚。"},
+                {"op": "say", "speaker": "晏纱", "text": "……谢谢。我会记住今晚。"},
             ],
             "effects": [
                 {
@@ -384,7 +553,7 @@ async def seed_sg_origin(db: AsyncSession, yansha_id: UUID) -> Dict[str, str]:
         {
             "title": "疏远",
             "script": [
-                {"op": "say", "speaker": "堰纱", "text": "……是吗。那请便。"},
+                {"op": "say", "speaker": "晏纱", "text": "……是吗。那请便。"},
             ],
             "effects": [
                 {
@@ -443,7 +612,7 @@ async def seed_sg_reunion(db: AsyncSession, yansha_id: UUID) -> Dict[str, str]:
     p = await _proj(
         db,
         title,
-        "官方示范：若你玩过「缘起·选择」，堰纱会记得你。RN 跨作品首秀。",
+        "官方示范：若你玩过「缘起·选择」，晏纱会记得你。RN 跨作品首秀。",
         world_setting="一年后的交汇港咖啡馆",
     )
     await _role(db, p.id, yansha_id)
@@ -488,7 +657,7 @@ async def seed_sg_reunion(db: AsyncSession, yansha_id: UUID) -> Dict[str, str]:
             },
             "script": [
                 {"op": "show", "characterId": f"{yansha_id}", "expression": "smile", "position": "center"},
-                {"op": "say", "speaker": "堰纱", "text": "……你来了。我就知道你还会来。"},
+                {"op": "say", "speaker": "晏纱", "text": "……你来了。我就知道你还会来。"},
             ],
             "is_ending": True,
             "ending_label": "再会·信任",
@@ -525,7 +694,7 @@ async def seed_sg_reunion(db: AsyncSession, yansha_id: UUID) -> Dict[str, str]:
                 ],
             },
             "script": [
-                {"op": "say", "speaker": "堰纱", "text": "……我们，见过吗？"},
+                {"op": "say", "speaker": "晏纱", "text": "……我们，见过吗？"},
             ],
             "is_ending": True,
             "ending_label": "再会·陌生",
@@ -546,7 +715,7 @@ async def seed_sg_reunion(db: AsyncSession, yansha_id: UUID) -> Dict[str, str]:
 
 
 async def seed_all_showcases(db: AsyncSession) -> Dict[str, Any]:
-    yansha = await _create_yansha(db)
+    yansha = await seed_starter_catalog(db)
     await _create_player(db)
     yid = yansha.id
     return {

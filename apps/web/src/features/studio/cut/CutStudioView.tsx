@@ -19,6 +19,8 @@ import MasterTimelineBar from "./MasterTimelineBar";
 import TransportBar from "./TransportBar";
 import OutlinerPanel from "./outliner/OutlinerPanel";
 import KeyboardShortcutsModal from "./KeyboardShortcutsModal";
+import CutInsertBar from "./CutInsertBar";
+import { useCutClipActions } from "./hooks/useCutClipActions";
 import MiniAxsEditor from "./MiniAxsEditor";
 import { clipLabel, patchClipDuration, reorderScriptByIndices, totalDurationMs, indicesOnTrack, characterTrackGroups, insertShowInstruction, type CutTrackId } from "./timelineUtils";
 import {
@@ -29,7 +31,6 @@ import {
 } from "./masterTimelineUtils";
 import { useCutPlayback } from "./useCutPlayback";
 import { useCutLayout } from "@/shared/components/workstation/useCutLayout";
-import { useStudioChrome } from "../layouts/StudioChromeContext";
 import type { CutPanelLayout } from "@/shared/components/workstation/layoutStore";
 
 export interface CutStudioViewProps {
@@ -180,6 +181,15 @@ export default function CutStudioView({
     seekIndex,
   } = useCutPlayback(script, { onBeatEnd: handleBeatEnd });
 
+  const { quickInsert, insertAudio, insertCatalogAsset, duplicateClip, deleteClip, deleteClipAt } =
+    useCutClipActions({
+    script,
+    selectedIndex,
+    projectRoles,
+    onScriptChange,
+    selectClip,
+    onActivePanelChange: (panel) => onActivePanelChange(panel),
+  });
   const timelineRef = useRef<TimelineShellHandle>(null);
   const beatIdRef = useRef<string | null>(null);
 
@@ -223,44 +233,6 @@ export default function CutStudioView({
     },
     [script, onScriptChange],
   );
-
-  const duplicateClip = useCallback(() => {
-    const inst = script[selectedIndex];
-    if (!inst) return;
-    const copy = JSON.parse(JSON.stringify(inst)) as Instruction;
-    const next = [...script];
-    next.splice(selectedIndex + 1, 0, copy);
-    onScriptChange(next);
-    selectClip(selectedIndex + 1);
-  }, [script, selectedIndex, onScriptChange, selectClip]);
-
-  const deleteClipAt = useCallback(
-    (index: number) => {
-      if (index < 0 || index >= script.length) return;
-      const inst = script[index];
-      if (!inst) return;
-      const name = clipLabel(inst);
-      if (
-        !confirm(
-          `删除片段「${name}」？\n仅移除此条演出指令，不会删除整个 Beat。`,
-        )
-      ) {
-        return;
-      }
-      const next = script.filter((_, i) => i !== index);
-      onScriptChange(next);
-      if (next.length === 0) {
-        selectClip(0);
-        return;
-      }
-      selectClip(Math.min(index, next.length - 1));
-    },
-    [script, onScriptChange, selectClip],
-  );
-
-  const deleteClip = useCallback(() => {
-    deleteClipAt(selectedIndex);
-  }, [deleteClipAt, selectedIndex]);
 
   useEffect(() => {
     const beatId = selectedNode?.id ?? null;
@@ -326,11 +298,12 @@ export default function CutStudioView({
     toggleFocus,
   } = useCutLayout();
 
-  const { setSidebarRail } = useStudioChrome();
-
-  useEffect(() => {
-    setSidebarRail(layout.sidebarRail || layout.focusMode);
-  }, [layout.sidebarRail, layout.focusMode, setSidebarRail]);
+  /*
+   * 这里曾经有一条 `setSidebarRail(layout.sidebarRail || layout.focusMode)`：
+   * 剪辑台每次挂载都把全局导航栏推回宽栏（它自己的默认值是 false），
+   * 于是「沉浸工作区默认收成图标栏」被剪辑视图一进来就推翻。
+   * 侧栏开合现在只有一个权威（StudioChromeContext），剪辑台不再越权改它。
+   */
 
   useEffect(() => {
     if (layoutApiRef) {
@@ -369,6 +342,21 @@ export default function CutStudioView({
         return;
       }
       if (shortcutsOpen) return;
+      if (e.code === "Space" && !["BUTTON", "SELECT", "A"].includes(tag)) {
+        e.preventDefault();
+        togglePlay();
+        return;
+      }
+      if (e.key === "Home") {
+        e.preventDefault();
+        goToStart();
+        return;
+      }
+      if (e.key === "End") {
+        e.preventDefault();
+        goToEnd();
+        return;
+      }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
         script.length > 0
@@ -447,6 +435,9 @@ export default function CutStudioView({
     stepNext,
     duplicateClip,
     onScriptChange,
+    togglePlay,
+    goToStart,
+    goToEnd,
   ]);
 
   useEffect(() => {
@@ -488,6 +479,7 @@ export default function CutStudioView({
           itemRefs={itemRefs}
           onAddScene={onAddScene}
           onImportScene={onImportScene}
+          onInsertAudio={insertAudio}
           onDeleteScene={onDeleteScene}
           onAddRole={onAddRole}
           onRemoveRole={onRemoveRole}
@@ -531,7 +523,11 @@ export default function CutStudioView({
       }
       timeline={
         <div className="flex h-full min-h-0 flex-col">
-          {showMasterRail && (
+          <CutInsertBar
+            canInsertShow={projectRoles.length > 0}
+            onInsert={quickInsert}
+            onPreviewBeat={onPreviewScript} onInsertCatalogAsset={insertCatalogAsset}
+          />{showMasterRail && (
             <MasterTimelineBar
               master={master}
               activeBeatId={selectedNode?.id ?? null}

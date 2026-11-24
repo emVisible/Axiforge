@@ -15,6 +15,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import type { AxsDiagnostic } from "@axiforge/axs";
+import { beatTargetCompletion } from "../lib/axsGuidance";
 
 const axsTheme = EditorView.theme({
   "&": {
@@ -110,20 +111,46 @@ const axsLineHighlight = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
-function axsCompletions(roleNames: string[], directives: string[]) {
+function axsCompletions(
+  roleNames: string[],
+  directives: string[],
+  beatTitles: string[],
+  assetRefs: string[],
+) {
   return autocompletion({
     override: [
       (context: CompletionContext) => {
-        const before = context.matchBefore(/[@\w\u4e00-\u9fff-]*/);
+        const line = context.state.doc.lineAt(context.pos);
+        const beforeCursor = line.text.slice(0, context.pos - line.from);
+
+        // `->` / `→` 之后补 Beat 标题：直接解决“跳转目标未找到”的头号来源
+        const target = beatTargetCompletion(beforeCursor, beatTitles);
+        if (target) {
+          return {
+            from: context.pos - target.word.length,
+            options: target.options.map((title) => ({
+              label: title,
+              type: "text" as const,
+            })),
+            validFor: /^[^\s]*$/,
+          };
+        }
+
+        const before = context.matchBefore(/[@\w\u4e00-\u9fff/:.-]*/);
         if (!before || (before.from === before.to && !context.explicit)) return null;
 
         const word = before.text;
         const options = [
           ...directives.map((d) => ({ label: d, type: "keyword" as const })),
           ...roleNames.map((n) => ({ label: `${n}: `, type: "variable" as const })),
+          ...assetRefs.map((r) => ({ label: r, type: "constant" as const })),
         ].filter((o) => o.label.startsWith(word) || word.startsWith("@"));
 
-        return { from: before.from, options, validFor: /^[@\w\u4e00-\u9fff-:]*$/ };
+        return {
+          from: before.from,
+          options,
+          validFor: /^[@\w\u4e00-\u9fff/:.-]*$/,
+        };
       },
     ],
   });
@@ -153,6 +180,10 @@ interface AxsCodeEditorProps {
   diagnostics: AxsDiagnostic[];
   roleNames: string[];
   directives: string[];
+  assetRefs?: string[];
+  beatTitles?: string[];
+  insertRequest?: { text: string; seq: number } | null;
+  scrollNonce?: number;
   placeholder?: string;
 }
 
@@ -164,6 +195,10 @@ export default function AxsCodeEditor({
   diagnostics,
   roleNames,
   directives,
+  assetRefs = [],
+  beatTitles = [],
+  insertRequest = null,
+  scrollNonce = 0,
   placeholder,
 }: AxsCodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -172,6 +207,7 @@ export default function AxsCodeEditor({
   const onCursorRef = useRef(onCursorLine);
   const diagnosticsRef = useRef(diagnostics);
   const lintCompartment = useRef(new Compartment());
+  const completionCompartment = useRef(new Compartment());
 
   onChangeRef.current = onChange;
   onCursorRef.current = onCursorLine;
@@ -190,7 +226,9 @@ export default function AxsCodeEditor({
       axsLineHighlight,
       lintGutter(),
       lintCompartment.current.of(axsLinter(() => diagnosticsRef.current)),
-      axsCompletions(roleNames, directives),
+      completionCompartment.current.of(
+        axsCompletions(roleNames, directives, beatTitles, assetRefs),
+      ),
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
@@ -236,11 +274,14 @@ export default function AxsCodeEditor({
     const view = viewRef.current;
     if (!view) return;
     view.dispatch({
-      effects: lintCompartment.current.reconfigure(
-        axsLinter(() => diagnosticsRef.current),
-      ),
+      effects: [
+        lintCompartment.current.reconfigure(axsLinter(() => diagnosticsRef.current)),
+        completionCompartment.current.reconfigure(
+          axsCompletions(roleNames, directives, beatTitles, assetRefs),
+        ),
+      ],
     });
-  }, [diagnostics, roleNames, directives]);
+  }, [diagnostics, roleNames, directives, beatTitles, assetRefs]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -251,8 +292,30 @@ export default function AxsCodeEditor({
       selection: { anchor: line.from },
       effects: EditorView.scrollIntoView(line.from, { y: "center" }),
     });
+    view.focus();
     onCursorRef.current?.(lineNo);
-  }, [scrollToLine]);
+  }, [scrollToLine, scrollNonce]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !insertRequest) return;
+    const doc = view.state.doc;
+    const focused = view.hasFocus;
+    const selection = view.state.selection.main;
+    // 什么都没选、光标又停在文档最开头时，按“追加到末尾”处理：
+    // 新手点侧栏片段按钮时不该把内容插到第一个 Beat 之前。
+    const untouchedStart = selection.empty && selection.from === 0 && doc.length > 0;
+    const atEnd = !focused || untouchedStart;
+    const from = atEnd ? doc.length : selection.from;
+    const to = atEnd ? doc.length : selection.to;
+    const needsBreak = atEnd && doc.length > 0 && !doc.toString().endsWith("\n");
+    const insert = needsBreak ? `\n${insertRequest.text}` : insertRequest.text;
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from + insert.length },
+    });
+    view.focus();
+  }, [insertRequest]);
 
   return (
     <div className="axs-cm-host h-full min-h-0 flex-1 overflow-hidden">

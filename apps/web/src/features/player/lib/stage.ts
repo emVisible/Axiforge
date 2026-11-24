@@ -1,5 +1,7 @@
 import type { Instruction } from "@axiforge/core";
 
+import { catalogLayerFor, resolveAssetRef } from "@/shared/storage/assetRefs";
+
 /**
  * 舞台状态：由演出指令（show/hide/move/bg/camera/fx/transition/bgm）折叠而来。
  * 纯视觉状态，音频一次性触发（se/voice）在 Player 侧单独处理。
@@ -23,6 +25,9 @@ export interface FxState {
 
 export interface Stage {
   background: string | null;
+  midground: string | null;
+  foreground: string | null;
+  cg: string | null;
   sprites: Record<string, StageSprite>;
   camera: CameraState;
   shakeSeq: number;
@@ -32,10 +37,15 @@ export interface Stage {
   transitionKind: string;
   transitionMs: number;
   bgm: string | null;
+  ambience: string | null;
+  ambienceVolume: number | null;
 }
 
 export const EMPTY_STAGE: Stage = {
   background: null,
+  midground: null,
+  foreground: null,
+  cg: null,
   sprites: {},
   camera: { scale: 1, x: 0, y: 0 },
   shakeSeq: 0,
@@ -45,6 +55,8 @@ export const EMPTY_STAGE: Stage = {
   transitionKind: "fade",
   transitionMs: 400,
   bgm: null,
+  ambience: null,
+  ambienceVolume: null,
 };
 
 export function foldStage(
@@ -54,6 +66,9 @@ export function foldStage(
 ): Stage {
   const animate = opts?.animate !== false;
   let background = prev.background;
+  let midground = prev.midground;
+  let foreground = prev.foreground;
+  let cg = prev.cg;
   const sprites = { ...prev.sprites };
   let camera = { ...prev.camera };
   let shakeSeq = prev.shakeSeq;
@@ -63,12 +78,21 @@ export function foldStage(
   let transitionKind = prev.transitionKind;
   let transitionMs = prev.transitionMs;
   let bgm = prev.bgm;
+  let ambience = prev.ambience;
+  let ambienceVolume = prev.ambienceVolume;
 
   for (const d of directives) {
     switch (d.op) {
-      case "bg":
-        background = d.image;
+      case "bg": {
+        // 目录 id 在这里解析；省略 layer 时用素材自带图层（叠层 = 前景/中景）
+        const image = resolveAssetRef(d.image) ?? d.image;
+        const layer = d.layer ?? catalogLayerFor(d.image);
+        if (layer === "mid") midground = image || null;
+        else if (layer === "front") foreground = image || null;
+        else if (layer === "cg") cg = image || null;
+        else background = image;
         break;
+      }
       case "show":
         sprites[d.characterId] = {
           expression: d.expression ?? undefined,
@@ -115,7 +139,11 @@ export function foldStage(
         transitionMs = d.ms ?? 400;
         break;
       case "bgm":
-        bgm = d.track;
+        bgm = resolveAssetRef(d.track);
+        break;
+      case "ambience":
+        ambience = resolveAssetRef(d.track);
+        ambienceVolume = d.volume ?? null;
         break;
       default:
         break;
@@ -124,6 +152,9 @@ export function foldStage(
 
   return {
     background,
+    midground,
+    foreground,
+    cg,
     sprites,
     camera,
     shakeSeq,
@@ -133,6 +164,8 @@ export function foldStage(
     transitionKind,
     transitionMs,
     bgm,
+    ambience,
+    ambienceVolume,
   };
 }
 
@@ -143,7 +176,7 @@ export function extractOneShots(
   const se: string[] = [];
   let voice: string | null = null;
   for (const d of directives) {
-    if (d.op === "se") se.push(d.sound);
+    if (d.op === "se") se.push(resolveAssetRef(d.sound) ?? d.sound);
     else if (d.op === "voice") voice = d.sound;
   }
   return { se, voice };

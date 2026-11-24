@@ -28,6 +28,8 @@ interface ItemRow {
   image_path: string | null;
   author_id: string | null;
   is_public: number | boolean | null;
+  catalog_key: string | null;
+  catalog_version: string | null;
   updated_at: string;
 }
 
@@ -42,16 +44,20 @@ interface SceneRow {
   rules: string | null;
   tags: string;
   node_templates: string;
+  states: string;
   image_path: string | null;
   author_id: string | null;
   is_public: number | boolean | null;
+  catalog_key: string | null;
+  catalog_version: string | null;
   updated_at: string;
 }
 
 const ITEM_COLS = `id, name, description, category, rarity, mechanism_tags, effects,
-  image_path, author_id, is_public, updated_at`;
+  image_path, author_id, is_public, catalog_key, catalog_version, updated_at`;
 const SCENE_COLS = `id, name, description, location, atmosphere, era, world_setting,
-  rules, tags, node_templates, image_path, author_id, is_public, updated_at`;
+  rules, tags, node_templates, states, image_path, author_id, is_public, catalog_key,
+  catalog_version, updated_at`;
 
 export async function listItems(
   backend: SqlBackend,
@@ -79,6 +85,8 @@ export async function listItems(
         isPublic: asBool(r.is_public),
         authorId: r.author_id ?? null,
         updatedAt: r.updated_at,
+        catalogKey: r.catalog_key,
+        catalogVersion: r.catalog_version,
       });
     }
     return ok(filterByVisibility(out, scope));
@@ -94,7 +102,7 @@ export async function saveItem(
 ): Promise<StorageResult<{ id: string }>> {
   try {
     const id = item.id || uuid();
-    const params = [
+    const values = [
       item.name,
       item.description,
       item.category,
@@ -105,21 +113,22 @@ export async function saveItem(
       item.authorId ?? defaultAuthorId,
       item.isPublic ? 1 : 0,
       nowIso(),
-      id,
     ];
     const exists = await backend.select(`SELECT id FROM asset_items WHERE id = ?`, [id]);
     if (exists.length) {
       await backend.execute(
         `UPDATE asset_items SET name=?, description=?, category=?, rarity=?, mechanism_tags=?,
-         effects=?, image_path=?, author_id=?, is_public=?, updated_at=? WHERE id=?`,
-        params,
+         effects=?, image_path=?, author_id=?, is_public=?, updated_at=?,
+         catalog_key=COALESCE(?, catalog_key), catalog_version=COALESCE(?, catalog_version)
+         WHERE id=?`,
+        [...values, item.catalogKey ?? null, item.catalogVersion ?? null, id],
       );
     } else {
       await backend.execute(
         `INSERT INTO asset_items (id, name, description, category, rarity, mechanism_tags,
-         effects, image_path, author_id, is_public, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, ...params.slice(0, params.length - 1)],
+         effects, image_path, author_id, is_public, catalog_key, catalog_version, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, ...values.slice(0, 9), item.catalogKey ?? null, item.catalogVersion ?? null, values[9]],
       );
     }
     return ok({ id });
@@ -147,6 +156,7 @@ export async function getItem(
       rarity: r.rarity, mechanismTags: tags.data, effects: effects.data,
       imagePath: r.image_path, isPublic: asBool(r.is_public),
       authorId: r.author_id ?? null, updatedAt: r.updated_at,
+      catalogKey: r.catalog_key, catalogVersion: r.catalog_version,
     });
   } catch (cause) {
     return err({ code: "io", detail: "getItem 查询失败", cause });
@@ -167,11 +177,14 @@ export async function getScene(
     if (!tags.ok) return tags;
     const tpl = parseJson<Record<string, unknown>[]>(r.node_templates, "scene.node_templates", r.id, []);
     if (!tpl.ok) return tpl;
+    const states = parseJson<StoredAssetScene["states"]>(r.states, "scene.states", r.id, []);
+    if (!states.ok) return states;
     return ok({
       id: r.id, name: r.name, description: r.description ?? "", location: r.location,
       atmosphere: r.atmosphere, era: r.era, worldSetting: r.world_setting, rules: r.rules,
-      tags: tags.data, nodeTemplates: tpl.data, imagePath: r.image_path,
+      tags: tags.data, nodeTemplates: tpl.data, states: states.data, imagePath: r.image_path,
       isPublic: asBool(r.is_public), authorId: r.author_id ?? null, updatedAt: r.updated_at,
+      catalogKey: r.catalog_key, catalogVersion: r.catalog_version,
     });
   } catch (cause) {
     return err({ code: "io", detail: "getScene 查询失败", cause });
@@ -208,6 +221,8 @@ export async function listScenes(
       if (!tags.ok) return tags;
       const tpl = parseJson<Record<string, unknown>[]>(r.node_templates, "scene.node_templates", r.id, []);
       if (!tpl.ok) return tpl;
+      const states = parseJson<StoredAssetScene["states"]>(r.states, "scene.states", r.id, []);
+      if (!states.ok) return states;
       out.push({
         id: r.id,
         name: r.name,
@@ -219,10 +234,13 @@ export async function listScenes(
         rules: r.rules,
         tags: tags.data,
         nodeTemplates: tpl.data,
+        states: states.data,
         imagePath: r.image_path,
         isPublic: asBool(r.is_public),
         authorId: r.author_id ?? null,
         updatedAt: r.updated_at,
+        catalogKey: r.catalog_key,
+        catalogVersion: r.catalog_version,
       });
     }
     return ok(filterByVisibility(out, scope));
@@ -238,7 +256,7 @@ export async function saveScene(
 ): Promise<StorageResult<{ id: string }>> {
   try {
     const id = scene.id || uuid();
-    const params = [
+    const values = [
       scene.name,
       scene.description,
       scene.location,
@@ -248,26 +266,28 @@ export async function saveScene(
       scene.rules,
       JSON.stringify(scene.tags),
       JSON.stringify(scene.nodeTemplates),
+      JSON.stringify(scene.states ?? []),
       scene.imagePath,
       scene.authorId ?? defaultAuthorId,
       scene.isPublic ? 1 : 0,
       nowIso(),
-      id,
     ];
     const exists = await backend.select(`SELECT id FROM asset_scenes WHERE id = ?`, [id]);
     if (exists.length) {
       await backend.execute(
         `UPDATE asset_scenes SET name=?, description=?, location=?, atmosphere=?, era=?,
-         world_setting=?, rules=?, tags=?, node_templates=?, image_path=?, author_id=?,
-         is_public=?, updated_at=? WHERE id=?`,
-        params,
+         world_setting=?, rules=?, tags=?, node_templates=?, states=?, image_path=?,
+         author_id=?, is_public=?, updated_at=?, catalog_key=COALESCE(?, catalog_key),
+         catalog_version=COALESCE(?, catalog_version) WHERE id=?`,
+        [...values, scene.catalogKey ?? null, scene.catalogVersion ?? null, id],
       );
     } else {
       await backend.execute(
         `INSERT INTO asset_scenes (id, name, description, location, atmosphere, era,
-         world_setting, rules, tags, node_templates, image_path, author_id, is_public, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, ...params.slice(0, params.length - 1)],
+         world_setting, rules, tags, node_templates, states, image_path, author_id, is_public,
+         catalog_key, catalog_version, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, ...values.slice(0, 13), scene.catalogKey ?? null, scene.catalogVersion ?? null, values[13]],
       );
     }
     return ok({ id });

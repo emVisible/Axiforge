@@ -1,23 +1,8 @@
 import type { Effect, Instruction } from "@axiforge/core";
 
-export const TIMELINE_PAD = 16;
+export { clipLabel } from "./clipLabels";
 
-const OP_LABELS: Record<string, string> = {
-  say: "台词",
-  narration: "旁白",
-  show: "立绘",
-  hide: "退场",
-  move: "移动",
-  bg: "背景",
-  bgm: "音乐",
-  se: "音效",
-  voice: "语音",
-  wait: "等待",
-  choice: "分支",
-  transition: "转场",
-  camera: "镜头",
-  fx: "特效",
-};
+export const TIMELINE_PAD = 16;
 
 export type CutTrackId = "dialogue" | "visual" | "audio" | "timing";
 
@@ -43,6 +28,7 @@ export function trackForOp(op: string): CutTrackId {
     case "fx":
       return "visual";
     case "bgm":
+    case "ambience":
     case "se":
     case "voice":
       return "audio";
@@ -104,33 +90,6 @@ export function insertShowInstruction(
   } as Instruction;
   const i = Math.max(0, Math.min(index, script.length));
   return [...script.slice(0, i), inst, ...script.slice(i)];
-}
-
-export function clipLabel(inst: Instruction | null | undefined): string {
-  if (!inst) return "—";
-  switch (inst.op) {
-    case "say":
-      return inst.text?.slice(0, 32) || "台词";
-    case "narration":
-      return inst.text?.slice(0, 32) || "旁白";
-    case "choice":
-      return inst.options?.map((o) => o.label).join(" / ") || "分支";
-    case "bg":
-      return inst.image || "背景";
-    case "bgm":
-      return inst.track || "音乐";
-    case "se":
-    case "voice":
-      return inst.sound || OP_LABELS[inst.op] || inst.op;
-    case "show":
-    case "hide":
-    case "move":
-      return inst.characterId || OP_LABELS[inst.op] || inst.op;
-    case "wait":
-      return `${inst.ms ?? 500}ms`;
-    default:
-      return OP_LABELS[inst.op] || inst.op;
-  }
 }
 
 export function clipDurationMs(inst: Instruction | null | undefined): number {
@@ -225,6 +184,7 @@ export function clipColor(inst: Instruction | null | undefined): string {
     case "transition":
       return "bg-emerald-900/40 border-emerald-500/40 text-ink";
     case "bgm":
+    case "ambience":
     case "se":
     case "voice":
       return "bg-accent/25 border-accent/50 text-ink";

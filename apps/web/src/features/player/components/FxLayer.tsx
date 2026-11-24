@@ -19,6 +19,8 @@ function transitionClass(kind: string): string {
       return "fx-transition fx-transition-dissolve";
     case "wipe":
       return "fx-transition fx-transition-wipe";
+    case "iris":
+      return "fx-transition fx-transition-iris";
     case "cut":
       return "";
     default:
@@ -68,18 +70,25 @@ export default function FxLayer({ stage }: { stage: Stage }) {
 
   const flashMs = stage.fx.ms > 0 ? stage.fx.ms : 600;
   const lastFlashSeq = useRef(0);
-  const [activeFlash, setActiveFlash] = useState<{ seq: number; ms: number } | null>(
-    null,
-  );
+  const [activeFlash, setActiveFlash] = useState<{
+    seq: number;
+    ms: number;
+    kind: string;
+  } | null>(null);
 
   useEffect(() => {
-    if (effect !== "flash" || stage.fx.seq <= lastFlashSeq.current) return;
+    if (
+      (effect !== "flash" && effect !== "flash_black") ||
+      stage.fx.seq <= lastFlashSeq.current
+    ) {
+      return;
+    }
     lastFlashSeq.current = stage.fx.seq;
-    setActiveFlash({ seq: stage.fx.seq, ms: flashMs });
+    setActiveFlash({ seq: stage.fx.seq, ms: flashMs, kind: effect });
   }, [effect, stage.fx.seq, flashMs]);
 
   useEffect(() => {
-    if (effect !== "flash") setActiveFlash(null);
+    if (effect !== "flash" && effect !== "flash_black") setActiveFlash(null);
   }, [effect]);
 
   useEffect(() => {
@@ -95,49 +104,63 @@ export default function FxLayer({ stage }: { stage: Stage }) {
         ? `fxTransitionSoft ${activeTransition.ms}ms ease-in-out forwards`
         : activeTransition.kind === "wipe"
           ? `fxTransitionWipe ${activeTransition.ms}ms ease-in-out forwards`
-          : `fxTransition ${activeTransition.ms}ms ease-in-out forwards`;
+          : activeTransition.kind === "iris"
+            ? `fxTransitionIris ${activeTransition.ms}ms ease-in-out forwards`
+            : `fxTransition ${activeTransition.ms}ms ease-in-out forwards`;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
-      {activeTransition && activeTransition.kind !== "cut" && (
-        <div
-          key={`t-${activeTransition.seq}`}
-          className={transitionClass(activeTransition.kind)}
-          style={{ animation: transitionAnim }}
-          onAnimationEnd={() => setActiveTransition(null)}
-        />
-      )}
+    <>
+      {/* 氛围粒子在 UI 之下：雨/雪不会盖住台词；HUD z-30、对话框 z-40 */}
+      <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+        {isParticle && (
+          <div key={`particles-${stage.fx.seq}`} className="absolute inset-0">
+            {particles.map((p) => (
+              <span
+                key={p.id}
+                className="fx-particle text-white"
+                style={{
+                  left: `${p.left}%`,
+                  fontSize: `${p.size}px`,
+                  opacity: p.opacity,
+                  animationDelay: `${p.delay}s`,
+                  animationDuration: `${p.duration}s`,
+                }}
+              >
+                {PARTICLE_CHAR[effect]}
+              </span>
+            ))}
+          </div>
+        )}
 
-      {activeFlash && (
+        <div className="letterbox-bar top-0 h-[9vh]" data-on={effect === "letterbox"} />
         <div
-          key={`f-${activeFlash.seq}`}
-          className="fx-flash absolute inset-0"
-          style={{
-            animation: `fxFlash ${activeFlash.ms}ms ease-out forwards`,
-          }}
-          onAnimationEnd={() => setActiveFlash(null)}
+          className="letterbox-bar bottom-0 h-[9vh]"
+          data-on={effect === "letterbox"}
         />
-      )}
+      </div>
 
-      {isParticle && (
-        <div key={`particles-${stage.fx.seq}`} className="absolute inset-0">
-          {particles.map((p) => (
-            <span
-              key={p.id}
-              className="fx-particle text-white"
-              style={{
-                left: `${p.left}%`,
-                fontSize: `${p.size}px`,
-                opacity: p.opacity,
-                animationDelay: `${p.delay}s`,
-                animationDuration: `${p.duration}s`,
-              }}
-            >
-              {PARTICLE_CHAR[effect]}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
+      {/* 闪白/转场在 UI 之上：换场时整屏一起压黑 */}
+      <div className="pointer-events-none absolute inset-0 z-50 overflow-hidden">
+        {activeTransition && activeTransition.kind !== "cut" && (
+          <div
+            key={`t-${activeTransition.seq}`}
+            className={transitionClass(activeTransition.kind)}
+            style={{ animation: transitionAnim }}
+            onAnimationEnd={() => setActiveTransition(null)}
+          />
+        )}
+
+        {activeFlash && (
+          <div
+            key={`f-${activeFlash.seq}`}
+            className={`${activeFlash.kind === "flash_black" ? "fx-flash-black" : "fx-flash"} absolute inset-0`}
+            style={{
+              animation: `fxFlash ${activeFlash.ms}ms ease-out forwards`,
+            }}
+            onAnimationEnd={() => setActiveFlash(null)}
+          />
+        )}
+      </div>
+    </>
   );
 }

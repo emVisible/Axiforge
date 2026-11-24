@@ -21,6 +21,7 @@ class AssetSceneCreate(BaseModel):
     rules: Optional[str] = None
     tags: List[str] = []
     node_templates: List[dict] = []
+    states: List[dict] = []
     image_path: Optional[str] = None
     author_id: str = "anonymous"
     is_public: bool = False
@@ -36,6 +37,7 @@ class AssetSceneUpdate(BaseModel):
     rules: Optional[str] = None
     tags: Optional[List[str]] = None
     node_templates: Optional[List[dict]] = None
+    states: Optional[List[dict]] = None
     image_path: Optional[str] = None
     is_public: Optional[bool] = None
 
@@ -51,6 +53,7 @@ class AssetSceneResponse(BaseModel):
     rules: Optional[str] = None
     tags: List[str]
     node_templates: List[dict]
+    states: List[dict] = []
     image_path: Optional[str] = None
     author_id: str
     is_public: bool
@@ -59,6 +62,8 @@ class AssetSceneResponse(BaseModel):
     fork_from_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
+    catalog_key: Optional[str] = None
+    catalog_version: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -107,6 +112,8 @@ class AssetItemResponse(BaseModel):
     ref_count: int = 0
     created_at: datetime
     updated_at: datetime
+    catalog_key: Optional[str] = None
+    catalog_version: Optional[str] = None
 
     class Config:
         from_attributes = True

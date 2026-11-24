@@ -763,7 +763,7 @@ Admin、Nexus、后端及浏览器态测试设施暂时保留为内部工具/迁
   查法不是跑棘轮而是**静态数消费者**：把去留清单里标红的 5 个文件逐个看挂载点与闸门。结果——
   `GlobalSearch` 有 `!isLocalOnlyDeployment()` 闸门（`AppHeader.tsx:84`，不是缺口）；`useTags` 只挂在 `discover/**`（云端页）；
   `PromptExport`（192 行）**零挂载**，唯一数据通路是 `characterApi.export`——留成在册，没顺手删（删它等于删一个未接线的功能面，等定档）；
-  而 `CharacterDetailPage.tsx:552` 那条 `!localOnly || key === "info" || key === "sprites"` 里，**传记被当成云端功能滤掉了**，
+  而 `features/character/lib/characterTabs.ts` 前身那条 `!localOnly || key === "info" || key === "sprites"` 里，**传记被当成云端功能滤掉了**，
   可 S13-1 早就把传记落进本地契约（`StoredStory` + SQLite v4 + `storySaves` 分派口）。
   也就是说：**本地化做完了，入口没跟上，界面上等于没有这个功能**——比「点进去报网络错误」更难发现，因为连失败都不发生。
   第 142 行那句注释「关系/传记/版本/Fork/删除依赖协作服务」就是它自己的化石证据：写的时候传记确实只有云端通路。
@@ -4016,3 +4016,91 @@ E43 那个 0 是**测试宿主的性质**（memory 库不跨整页加载存活�
 处置建议（未做，属排期）：给 `waitForEvent("download")` 一个与测试超时分离的、更长的等待，
 或把导出那一步挪到后端就绪断言之后。**在那之前，这条 flake 的存在必须留在案**，
 因为"上次是绿的"正是它下一次被当成回归的理由。
+
+## 十六、阶段性收尾（2026-11-22，真实使用测试前）
+
+这一节只记**本机现跑读数**与**这一次动过的东西**，不复制上面的历史台账。
+环境：macOS 15.5、Node **20.20.2**（CI 同档）、pnpm 10.8.1、Rust 1.98.0。
+
+### 1. 当前树读数（2026-11-22 10:2x）
+
+| 命令 | 读数 |
+|---|---|
+| `pnpm gates` | **0**（15 道） |
+| `pnpm test:unit` | **806 passed + 1 skipped**（core 143 / axs 97 / editor-core 192 / web 335 / admin 39） |
+| `pnpm e2e:desktop` | **77 passed + 1 skipped**（3.5m，零后端） |
+| `pnpm check:desktop` | **0**（Rust 壳 `cargo check`） |
+| `pnpm build` | 成功，产物 `apps/desktop/src-tauri/target/release/bundle/macos/Axiforge.app` |
+
+单测比 10-18 那组（796）多的 10 条，全部来自 11 月新增的
+`apps/web/src/shared/platform/arboristBridge.test.ts`（M2 平台接缝）。
+
+### 2. 这次修掉的一处门禁红
+
+`pnpm check:dead-surface` 在干净树上 **FAIL**：`apps/web/src/shared/platform/arboristSdk.ts`
+是 `main.tsx` import 闭包外的新模块，未在基线内。这是 11 月 M2 接缝落地后**没跑过门禁**留下的，
+不是新引入的回归。
+
+处置：按该门禁自己的纪律（闭包外模块逐条在册），把它加进
+`scripts/dead-surface-baseline.json`（10 → 11 条），**不改判据、不造假读者**。
+`arboristBridge.ts` 本身没被判死，因为它有测试 import；SDK 是它的依赖，测试没有直接读。
+
+### 3. 壳内证据（不是浏览器宿主）
+
+`apps/web/src/shared/storage/desktopSmoke.ts` 在 DEV + Tauri 环境自动跑，
+本次输出 `~/Documents/Axiforge/storage-smoke.txt` = **`PASS seed=skipped:non-empty`**（10:31）。
+覆盖：plugin-sql → SqliteStorageProvider → 契约关键语义 → 素材落盘 → `.axsp` 导出/解包 → 图片协议解码。
+`seed=skipped:non-empty` 是**正确**读数：本机库已有三部示范作，播种按设计不重灌。
+
+Release 产物 `open` 后窗口正常渲染（剧本列表 + 三部示范作 + 「+ 新建剧本」「导入 .axsp」），
+旧库（`~/Library/Application Support/com.axiforge.desktop/axiforge.db`，10-05）可直接打开、无升级报错。
+
+### 4. 仍未完成（Phase 13）
+
+`S13-3`（云功能判死与摘除）、`S13-4b` 剩余两条、`S13-5` 的 13 条后端基线归属、
+`S13-6`（后端退场，前置是示范作重建路径依赖后端）、`S13-7`（双通路消解）。
+**这五项都需要产品定档，不是可以顺手做的清理**；在定档之前，真实使用不受影响，
+因为桌面创作路径不依赖后端。
+
+### 5. 一条新增的已知边界（M2 接缝）
+
+`apps/web/src/shared/platform/arboristSdk.ts` 用相对路径消费相邻仓库的 SDK 源码
+（`Hertz/arborist/sdk/src/index`，理由见 Hertz 的 D-237）。**没有 `Hertz/` 的机器上
+`pnpm typecheck` 会断在这一份**，且 `check:tracked` 的编译面看不见它（它不是被跟踪模块的 import 落点）。
+换正经包依赖要等 registry 或 `link:`，属跨仓决策，本轮不动。
+
+### 6. 真实使用首批缺陷（2026-11-22 11:0x，用户实测报告）
+
+用户第一次在真桌面里写剧本，报了三类问题。逐条定位后**两类真缺陷、一类体验缺口**，全部带判据修完。
+
+**① 新建剧本的标题只能打进第一个字符（输入 "test" 只剩 "t"）。**
+根因在 `packages/ui/src/components/Modal.tsx`：聚焦 effect 的依赖是 `[open, onClose]`，
+而 `onClose` 每次渲染都是新箭头函数 ⇒ 每键入一个字符、父组件重渲染 ⇒ effect 重跑 ⇒
+`dialogRef.current?.focus()` 把焦点从输入框抢到 dialog 上，后续字符全丢。
+修法是 `onCloseRef` + effect 只依赖 `open`（打开时聚焦一次，之后不碰焦点）。
+这条影响**所有**弹窗里的输入，不止新建剧本。
+判据：`e2e/editor-ux.spec.ts` 第一条，用 `pressSequentially` 逐字符输入（`fill()` 一次性赋值，测不出来）。
+牙：把实现改回旧形状跑一次，红在 `unexpected value "t"`。
+
+**② 保存剧本后「回到原剧本」。**
+这是三条缺陷叠出来的同一个观感，逐条都指向"用旧数据盖新数据"：
+- `openWriterAtSelection` 无条件 `setAxsSource(projected)`：剧本里有未保存编辑时切去剪辑/结构，
+  再切回来，手写的字被画布投影盖掉。改为 `axsDirty` 为真时保留手写文本。
+- `saveAll` 用 `project.axs_source`（装载/上次刷新时的快照）做原子覆写，比屏幕上的文本旧一版。
+  改为用 `axsSource`。
+- `dispatchSaveNarrative` 把 `StorageResult` 当 void 用：SQLite 事务回滚时界面继续
+  `refreshProject()`，用存档旧文本盖掉刚写的，且**不报错**。改为失败即抛，调用方 toast 具体原因且不 refresh。
+判据：`e2e/editor-ux.spec.ts` 第二、三条。牙：把 `if (!axsDirty)` 改回无条件覆盖，第三条红在
+`Expected substring: "临时改的内容"`，读到的正是旧投影 `# 开始 @stage(主场景) 故事从这里开始...`。
+
+**③ ⌘S 保存 + 沉浸页让出纵向空间。**
+- 新增 `useSaveShortcut`：剧本模式存剧本、画布模式存画布；监听器只装一次，读当下闭包。
+- `StudioLayout` 在沉浸工作区不挂全局 header；侧栏默认收成 48px 图标栏，底部放「文档」与「展开侧栏」。
+- 删掉 `CutStudioView` 里越权同步全局侧栏的 effect（它自己的默认 false，一进剪辑就把侧栏推回宽栏）；
+  `CutPanelLayout.sidebarRail` 字段随之移除，开合只剩 `StudioChromeContext` 一个权威。
+- 时间轴：外层 `overflow-y-auto` + 轨道区 `overflow-y-visible`（此前 `overflow-y-hidden`，纵向永远滚不动）；
+  `SplitHandle` 从 4px 纯色条加宽到 6px 并加常驻把手——「没有任何地方能调整大小」的实因是它看不见。
+
+**G1 处置**：`useProjectEditor.ts` 因这批改动到 1120 > 1072，按域外提两处
+（`hooks/saveNarrative.ts` 保存映射与失败语义、`hooks/useSaveShortcut.ts` 快捷键），
+落到 **1070**，基线同步收紧到 1070（`--update` 后核对 diff：只有收紧，无放宽）。

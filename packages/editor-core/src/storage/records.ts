@@ -45,6 +45,15 @@ export interface StoredAssetItem {
   readonly isPublic: boolean;
   readonly authorId: string | null;
   readonly updatedAt: string;
+  readonly catalogKey?: string | null;
+  readonly catalogVersion?: string | null;
+}
+
+export interface StoredSceneState {
+  readonly key: string;
+  readonly name: string;
+  readonly imagePath: string | null;
+  readonly description?: string;
 }
 
 export interface StoredAssetScene {
@@ -58,9 +67,13 @@ export interface StoredAssetScene {
   readonly rules: string | null;
   readonly tags: readonly string[];
   readonly nodeTemplates: readonly Record<string, unknown>[];
+  /** 同一场景的多张视图/子场景；imagePath 仍是封面 */
+  readonly states?: readonly StoredSceneState[];
   readonly imagePath: string | null;
   readonly isPublic: boolean;
   readonly authorId: string | null;
+  readonly catalogKey?: string | null;
+  readonly catalogVersion?: string | null;
   readonly updatedAt: string;
 }
 
@@ -221,6 +234,8 @@ export interface StoredCharacter {
   /** 显式字段而非可选：缺失≠false，五义在此一处定死 */
   readonly isPublic: boolean;
   readonly authorId: string | null;
+  readonly catalogKey?: string | null;
+  readonly catalogVersion?: string | null;
 }
 
 /**

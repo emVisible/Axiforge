@@ -21,9 +21,9 @@ import { isLocalOnlyDeployment } from "@/shared/lib/deployment";
 import {
   Button,
   CardGrid,
-  CoverCard,
+  SuperCard,
   EmptyState,
-  EntityIcon,
+  CardIcon,
   LoadingSpinner,
 } from "@/shared/components/ui";
 
@@ -98,11 +98,11 @@ export default function AuthorPage() {
 
       <div className="mb-10 flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-4">
-          <EntityIcon className="h-16 w-16 text-3xl">
+          <CardIcon className="h-16 w-16 text-3xl">
             {hub?.avatar_emoji || (
               <UserRound className="h-8 w-8" strokeWidth={1.5} />
             )}
-          </EntityIcon>
+          </CardIcon>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-ink">
               {displayName}
@@ -161,7 +161,7 @@ export default function AuthorPage() {
               </h2>
               <CardGrid>
                 {hub.featured_projects.map((p) => (
-                  <CoverCard
+                  <SuperCard
                     key={p.id}
                     title={p.title}
                     description={p.description || "暂无描述"}
@@ -198,7 +198,7 @@ export default function AuthorPage() {
               <CardGrid>
                 {hub.projects.map((p) => (
                   <div key={p.id} className="relative">
-                    <CoverCard
+                    <SuperCard
                       title={p.title}
                       description={p.description || "暂无描述"}
                       onClick={() => navigate(routes.discoverProject(p.id))}

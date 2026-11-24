@@ -5,12 +5,13 @@ interface ShellProps {
   className?: string;
   /** @deprecated 使用 variant="focus" */
   narrow?: boolean;
-  variant?: "list" | "focus" | "full";
+  variant?: "list" | "detail" | "focus" | "full";
 }
 
 const variantClasses = {
-  list: "mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8",
-  focus: "mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8",
+  list: "animate-page-in mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8",
+  detail: "animate-page-in mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8",
+  focus: "animate-page-in mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8",
   full: "min-h-0 w-full",
 };
 

@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
@@ -31,15 +31,20 @@ class AssetScene(Base):
 
     # 场景预设的节点模板（可被引用剧本导入）
     node_templates = Column(JSONB, default=list)
+    # 子场景/状态：{ key, name, image_path, description }，同一场景的多张视图
+    states = Column(JSONB, default=list)
 
     image_path = Column(String(500), nullable=True)
     author_id = Column(String(255), default="anonymous")
     is_public = Column(Boolean, default=False)
+    catalog_key = Column(String(128), nullable=True)
+    catalog_version = Column(String(32), nullable=True)
     view_count = Column(Integer, default=0)
     fork_from_id = Column(UUID(as_uuid=True), nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    __table_args__ = (Index("uq_asset_scenes_catalog_key", "catalog_key", unique=True),)
 
 
 # ============================================================
@@ -63,7 +68,10 @@ class AssetItem(Base):
 
     author_id = Column(String(255), default="anonymous")
     is_public = Column(Boolean, default=False)
+    catalog_key = Column(String(128), nullable=True)
+    catalog_version = Column(String(32), nullable=True)
     view_count = Column(Integer, default=0)
 
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    __table_args__ = (Index("uq_asset_items_catalog_key", "catalog_key", unique=True),)

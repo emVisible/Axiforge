@@ -216,11 +216,9 @@ export class MemoryStorageProvider implements StorageProvider {
   async listCharacters(scope?: VisibilityScope): Promise<StorageResult<StoredCharacter[]>> {
     return ok(filterByVisibility([...this.characters.values()], scope));
   }
-
   async getCharacter(id: string): Promise<StorageResult<StoredCharacter>> {
     const c = this.characters.get(id);
-    if (!c) return err({ code: "not_found", entity: "character", id });
-    return ok(c);
+    return c ? ok(c) : err({ code: "not_found", entity: "character", id });
   }
 
   async saveCharacter(
@@ -229,6 +227,10 @@ export class MemoryStorageProvider implements StorageProvider {
     const id = character.id || this.nextId("char");
     this.characters.set(id, { ...character, id });
     return ok({ id });
+  }
+
+  async deleteCharacter(id: string): Promise<StorageResult<void>> {
+    return this.characters.delete(id) ? ok(undefined) : err({ code: "not_found", entity: "character", id });
   }
 
   async saveAsset(input: AssetInput): Promise<StorageResult<StoredAsset>> {

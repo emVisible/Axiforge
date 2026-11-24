@@ -48,13 +48,25 @@ export default function SplitHandle({
       onPointerDown={onPointerDown}
       onDoubleClick={() => onReset?.()}
       className={cn(
-        "shrink-0 bg-border transition-colors hover:bg-accent-soft/50 active:bg-accent-soft",
+        /*
+         * 原来只有 4px 纯色条，实机使用中根本看不出它能拖——「没有任何地方可以调整大小」
+         * 就是它的症状。加宽 + 常驻把手 + hover 变色：可拖的东西必须看起来可拖。
+         */
+        "group relative flex shrink-0 items-center justify-center bg-border transition-colors hover:bg-accent-soft/60 active:bg-accent-soft",
         axis === "x"
-          ? "w-1 cursor-col-resize self-stretch"
-          : "h-1 w-full cursor-row-resize",
+          ? "w-1.5 cursor-col-resize self-stretch"
+          : "h-1.5 w-full cursor-row-resize",
         className,
       )}
       title="拖动调整 · 双击复位"
-    />
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "rounded-full bg-ink-faint/50 transition-colors group-hover:bg-ink-muted",
+          axis === "x" ? "h-6 w-0.5" : "h-0.5 w-6",
+        )}
+      />
+    </div>
   );
 }

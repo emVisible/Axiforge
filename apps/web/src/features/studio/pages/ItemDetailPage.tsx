@@ -1,15 +1,18 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router";
-import { Trash2 } from "lucide-react";
+import { Package, Trash2 } from "lucide-react";
 
 import Shell from "@/shared/components/Shell";
 import Toast from "@/shared/components/Toast";
 import { readItem, removeItem, updateItem } from "@/shared/storage/assetPoolSaves";
+import { isOfficialCatalog } from "@/shared/storage/starterCatalogFork";
+import { getImageUrl } from "@/shared/lib/imageUrl";
 import { getCreatorId } from "@/shared/lib/creatorId";
 import {
   BackLink,
   Badge,
   Button,
+  CardIcon,
   CheckboxField,
   DetailEditPanel,
   DetailPanel,
@@ -58,12 +61,15 @@ export default function ItemDetailPage() {
 
   if (!item)
     return (
-      <Shell>
+      <Shell variant="detail">
         <p className="py-20 text-center text-sm text-ink-muted">加载中...</p>
       </Shell>
     );
 
+  const official = isOfficialCatalog(item.catalog_key, item.author_id);
+
   const openEdit = () => {
+    if (official) return;
     setForm({
       ...item,
       effects: item.effects || [],
@@ -117,16 +123,24 @@ export default function ItemDetailPage() {
 
       <div className="mb-6 flex items-center justify-between">
         <BackLink to="/studio/items">道具列表</BackLink>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-red-500 hover:text-red-600"
-          icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-          onClick={handleDelete}
-        >
-          删除
-        </Button>
+        {!official && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-red-500 hover:text-red-600"
+            icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            onClick={handleDelete}
+          >
+            删除
+          </Button>
+        )}
       </div>
+
+      {official && (
+        <p className="mb-4 text-xs text-ink-muted">
+          官方道具只读；在道具列表点「Fork 为我的副本」后可编辑，副本不会影响官方原条目。
+        </p>
+      )}
 
       {editing ? (
         <DetailEditPanel>
@@ -216,9 +230,30 @@ export default function ItemDetailPage() {
         <DetailPanel
           title={item.name}
           description={item.description || "暂无描述"}
-          onEdit={openEdit}
+          leading={
+            <CardIcon>
+              <Package className="h-5 w-5" strokeWidth={1.75} />
+            </CardIcon>
+          }
+          badges={
+            official ? (
+              <Badge variant="brand" size="sm">
+                官方 · 只读
+              </Badge>
+            ) : undefined
+          }
+          onEdit={official ? undefined : openEdit}
           editLabel="编辑"
         >
+          {item.image_path && (
+            <div className="mb-5 flex justify-center rounded-xl bg-canvas p-6">
+              <img
+                src={getImageUrl(item.image_path) || ""}
+                alt={item.name}
+                className="h-56 w-auto max-w-full object-contain"
+              />
+            </div>
+          )}
           <div className="mb-4 flex flex-wrap gap-2">
             <Badge variant="default">{item.category}</Badge>
             <Badge variant={rarityVariant(item.rarity)}>{item.rarity}</Badge>

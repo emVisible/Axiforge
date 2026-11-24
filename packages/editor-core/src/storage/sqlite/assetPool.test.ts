@@ -46,6 +46,78 @@ const makeProvider = async (authorId: string | null = null): Promise<StorageProv
 };
 
 describe("SQLite 资产池 — io 错误路径", () => {
+  it("读写官方目录身份；普通更新不会清除官方来源", async () => {
+    const p = await makeProvider();
+    const item = await p.saveItem({
+      ...NEW_ITEM,
+      catalogKey: "item:water-damaged-cassette",
+      catalogVersion: "1.0.0",
+    });
+    const scene = await p.saveScene({
+      ...NEW_SCENE,
+      catalogKey: "scene:echo-repair-shop",
+      catalogVersion: "1.0.0",
+    });
+    if (!item.ok || !scene.ok) throw new Error("官方资产创建失败");
+
+    await p.saveItem({ ...NEW_ITEM, id: item.data.id, name: "编辑后的道具" });
+    await p.saveScene({ ...NEW_SCENE, id: scene.data.id, name: "编辑后的场景" });
+    await p.saveItem({
+      ...NEW_ITEM,
+      id: item.data.id,
+      name: "目录升级后的道具",
+      catalogKey: "item:water-damaged-cassette",
+      catalogVersion: "2.0.0",
+    });
+    await p.saveScene({
+      ...NEW_SCENE,
+      id: scene.data.id,
+      name: "目录升级后的场景",
+      catalogKey: "scene:echo-repair-shop",
+      catalogVersion: "2.0.0",
+    });
+
+    const storedItem = await p.getItem(item.data.id);
+    const storedScene = await p.getScene(scene.data.id);
+    expect(storedItem).toMatchObject({
+      ok: true,
+      data: {
+        name: "目录升级后的道具",
+        catalogKey: "item:water-damaged-cassette",
+        catalogVersion: "2.0.0",
+      },
+    });
+    expect(storedScene).toMatchObject({
+      ok: true,
+      data: {
+        name: "目录升级后的场景",
+        catalogKey: "scene:echo-repair-shop",
+        catalogVersion: "2.0.0",
+      },
+    });
+  });
+
+  it("场景状态列：写入后逐项读回；未给 states 的旧记录读成空数组", async () => {
+    const p = await makeProvider();
+    const withStates = await p.saveScene({
+      ...NEW_SCENE,
+      states: [
+        { key: "interior", name: "店内", imagePath: "/media/scenes/interior.jpg" },
+        { key: "counter", name: "柜台", imagePath: null, description: "三件旧物" },
+      ],
+    });
+    const bare = await p.saveScene({ ...NEW_SCENE, name: "没有状态的场景" });
+    if (!withStates.ok || !bare.ok) throw new Error("场景创建失败");
+
+    const got = await p.getScene(withStates.data.id);
+    expect(got.ok && got.data.states).toEqual([
+      { key: "interior", name: "店内", imagePath: "/media/scenes/interior.jpg" },
+      { key: "counter", name: "柜台", imagePath: null, description: "三件旧物" },
+    ]);
+    const none = await p.getScene(bare.data.id);
+    expect(none.ok && none.data.states).toEqual([]);
+  });
+
   it("底层抛错时八个方法一律返回 io，异常不穿越内核边界", async () => {
     const p = new SqliteStorageProvider(new ThrowingBackend());
     const results = await Promise.all([

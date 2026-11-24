@@ -24,6 +24,8 @@ const item = (): StoredAssetItem => ({
   isPublic: false,
   authorId: null,
   updatedAt: "2026-10-01T00:00:00.000Z",
+  catalogKey: "starter.item.key",
+  catalogVersion: "1.0.0",
 });
 
 const scene = (): StoredAssetScene => ({
@@ -41,6 +43,8 @@ const scene = (): StoredAssetScene => ({
   isPublic: true,
   authorId: "creator-1",
   updatedAt: "2026-10-01T00:00:00.000Z",
+  catalogKey: "starter.scene.key",
+  catalogVersion: "1.0.0",
 });
 
 describe("道具投影 storedItemToResponse", () => {
@@ -49,6 +53,8 @@ describe("道具投影 storedItemToResponse", () => {
       [
         "author_id",
         "category",
+        "catalog_key",
+        "catalog_version",
         "created_at",
         "description",
         "effects",
@@ -88,6 +94,8 @@ describe("道具投影 storedItemToResponse", () => {
     expect(r.author_id).toBe("");
     expect(r.created_at).toBe(r.updated_at);
     expect(r.image_path).toBe("assets/k.png");
+    expect(r.catalog_key).toBe("starter.item.key");
+    expect(r.catalog_version).toBe("1.0.0");
   });
 });
 
@@ -108,11 +116,14 @@ describe("舞台投影 storedSceneToResponse", () => {
     expect(r.image_path).toBeNull();
     expect(r.world_setting).toBe("当代");
     expect(r.author_id).toBe("creator-1");
+    expect(r.states).toEqual([]);
     expect(Object.keys(r).sort()).toEqual(
       [
         "author_id",
         "atmosphere",
         "created_at",
+        "catalog_key",
+        "catalog_version",
         "description",
         "era",
         "fork_from_id",
@@ -124,6 +135,7 @@ describe("舞台投影 storedSceneToResponse", () => {
         "node_templates",
         "ref_count",
         "rules",
+        "states",
         "tags",
         "updated_at",
         "view_count",

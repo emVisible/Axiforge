@@ -72,7 +72,9 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
     character_data TEXT NOT NULL DEFAULT '{}',
     image_path TEXT,
     author_id TEXT,
-    is_public INTEGER NOT NULL DEFAULT 0
+    is_public INTEGER NOT NULL DEFAULT 0,
+    catalog_key TEXT,
+    catalog_version TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_nodes_project ON project_nodes(project_id);
   CREATE INDEX IF NOT EXISTS idx_edges_project ON project_edges(project_id);
@@ -100,6 +102,8 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
     image_path TEXT,
     author_id TEXT,
     is_public INTEGER NOT NULL DEFAULT 0,
+    catalog_key TEXT,
+    catalog_version TEXT,
     updated_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS asset_scenes (
@@ -113,9 +117,12 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
     rules TEXT,
     tags TEXT NOT NULL DEFAULT '[]',
     node_templates TEXT NOT NULL DEFAULT '[]',
+    states TEXT NOT NULL DEFAULT '[]',
     image_path TEXT,
     author_id TEXT,
     is_public INTEGER NOT NULL DEFAULT 0,
+    catalog_key TEXT,
+    catalog_version TEXT,
     updated_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS save_slots (
@@ -200,6 +207,41 @@ const COLUMN_PATCHES: readonly {
     ddl: "ALTER TABLE characters ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0",
   },
   {
+    table: "characters",
+    column: "catalog_key",
+    ddl: "ALTER TABLE characters ADD COLUMN catalog_key TEXT",
+  },
+  {
+    table: "characters",
+    column: "catalog_version",
+    ddl: "ALTER TABLE characters ADD COLUMN catalog_version TEXT",
+  },
+  {
+    table: "asset_items",
+    column: "catalog_key",
+    ddl: "ALTER TABLE asset_items ADD COLUMN catalog_key TEXT",
+  },
+  {
+    table: "asset_items",
+    column: "catalog_version",
+    ddl: "ALTER TABLE asset_items ADD COLUMN catalog_version TEXT",
+  },
+  {
+    table: "asset_scenes",
+    column: "states",
+    ddl: "ALTER TABLE asset_scenes ADD COLUMN states TEXT NOT NULL DEFAULT '[]'",
+  },
+  {
+    table: "asset_scenes",
+    column: "catalog_key",
+    ddl: "ALTER TABLE asset_scenes ADD COLUMN catalog_key TEXT",
+  },
+  {
+    table: "asset_scenes",
+    column: "catalog_version",
+    ddl: "ALTER TABLE asset_scenes ADD COLUMN catalog_version TEXT",
+  },
+  {
     table: "projects",
     column: "description",
     ddl: "ALTER TABLE projects ADD COLUMN description TEXT NOT NULL DEFAULT ''",
@@ -282,5 +324,10 @@ export async function applyMigrations(backend: SqlBackend): Promise<void> {
       [patch.table, patch.column],
     );
     if ((rows[0]?.n ?? 0) === 0) await backend.execute(patch.ddl);
+  }
+  for (const table of ["characters", "asset_items", "asset_scenes"] as const) {
+    await backend.execute(
+      `CREATE UNIQUE INDEX IF NOT EXISTS uq_${table}_catalog_key ON ${table}(catalog_key)`,
+    );
   }
 }

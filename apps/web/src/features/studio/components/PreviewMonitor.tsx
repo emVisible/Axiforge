@@ -157,6 +157,9 @@ export default function PreviewMonitor({
   const isEnd = view?.waiting === "end";
   const showingChoices = view?.waiting === "choice";
   const bgUrl = getImageUrl(stage.background || undefined);
+  const midUrl = getImageUrl(stage.midground || undefined);
+  const frontUrl = getImageUrl(stage.foreground || undefined);
+  const cgUrl = getImageUrl(stage.cg || undefined);
 
   const cameraStyle = {
     transform: `scale(${stage.camera.scale}) translate(${stage.camera.x}%, ${stage.camera.y}%)`,
@@ -243,6 +246,9 @@ export default function PreviewMonitor({
                     }
               }
             />
+            {midUrl && (
+              <img src={midUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            )}
             {displaySprites.map(([id, sp]) => {
               const role = charById[id];
               const active = id === speakerId;
@@ -267,9 +273,19 @@ export default function PreviewMonitor({
                 </div>
               );
             })}
+            {frontUrl && (
+              <img
+                src={frontUrl}
+                alt=""
+                className="pointer-events-none absolute inset-0 z-[2] h-full w-full object-cover"
+              />
+            )}
           </div>
         </div>
 
+        {cgUrl && (
+          <img src={cgUrl} alt="" className="absolute inset-0 z-20 h-full w-full object-cover" />
+        )}
         <FxLayer stage={stage} />
 
         {line && (

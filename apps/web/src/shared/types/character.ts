@@ -41,6 +41,17 @@ export interface Bond {
   group_role?: string;
 }
 
+export interface CharacterAvatar {
+  /** 头像取自主立绘，或某个表情差分 */
+  source?: "image" | "sprite";
+  key?: string;
+  /** 裁剪焦点（0–100，默认居中） */
+  x?: number;
+  y?: number;
+  /** 1 = 不放大；越大越贴近 */
+  zoom?: number;
+}
+
 export interface CharacterData {
   contour: Contour;
   demeanor: Demeanor;
@@ -50,6 +61,8 @@ export interface CharacterData {
   bond: Bond;
   // 表情差分组（桥5）：{ 表情key: 图片路径 }，供演出 show(char, expr) 直连立绘
   sprites?: Record<string, string>;
+  /** 卡片/详情头像的取材与裁剪；缺席时回退主立绘或 neutral 差分 */
+  avatar?: CharacterAvatar;
 }
 
 
@@ -93,6 +106,8 @@ export interface Character {
   fork_from: string | null;
   created_at: string;
   updated_at: string;
+  catalog_key?: string | null;
+  catalog_version?: string | null;
   view_count?: number;
 }
 

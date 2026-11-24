@@ -3,6 +3,7 @@ import { Package } from "lucide-react";
 
 import { itemApi } from "@/shared/api/editor";
 import { routes } from "@/shared/lib/routes";
+import { getImageUrl } from "@/shared/lib/imageUrl";
 import type { AssetItemResponse } from "@/shared/types/asset";
 import {
   Badge,
@@ -10,8 +11,8 @@ import {
   CardGrid,
   EmptyState,
   ErrorDisplay,
-  EntityCard,
-  EntityIcon,
+  CardIcon,
+  SuperCard,
   FilterChip,
   LoadingSpinner,
   WorkflowGuide,
@@ -134,15 +135,28 @@ export default function DiscoverItemsTab({ search }: DiscoverItemsTabProps) {
           <p className="mb-3 text-xs text-ink-faint">共 {total} 个道具</p>
           <CardGrid stagger density="compact">
             {items.map((item) => (
-              <EntityCard
+              <SuperCard
                 key={item.id}
                 to={routes.discoverItem(item.id)}
                 title={item.name}
                 description={item.description || "暂无描述"}
+                cover={
+                  item.image_path ? (
+                    <img
+                      src={getImageUrl(item.image_path) || ""}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-contain p-3"
+                    />
+                  ) : undefined
+                }
                 leading={
-                  <EntityIcon>
-                    <Package className="h-5 w-5" strokeWidth={1.75} />
-                  </EntityIcon>
+                  item.image_path ? undefined : (
+                    <CardIcon>
+                      <Package className="h-5 w-5" strokeWidth={1.75} />
+                    </CardIcon>
+                  )
                 }
                 badges={
                   <>

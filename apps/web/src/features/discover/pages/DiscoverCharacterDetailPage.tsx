@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { UserRound } from "lucide-react";
 
 import { characterApi } from "@/shared/api/characters";
 import { getImageUrl } from "@/shared/lib/imageUrl";
 import { routes } from "@/shared/lib/routes";
 import type { Character } from "@/shared/types/character";
+import CharacterAvatar, {
+  resolveAvatarRef,
+} from "@/features/character/components/CharacterAvatar";
 import ForkChain from "@/features/character/components/ForkChain";
 import DiscoverCommentSection from "@/features/discover/components/DiscoverCommentSection";
 import PageMeta from "@/shared/components/PageMeta";
@@ -87,26 +89,18 @@ export default function DiscoverCharacterDetailPage() {
       <PageMeta
         title={character.name}
         description={blurb}
-        image={getImageUrl(character.image_path) ?? undefined}
+        image={getImageUrl(resolveAvatarRef(character)) ?? undefined}
         url={shareUrl}
       />
       <BackLink to={`${routes.discover}?tab=characters`}>发现 · 角色</BackLink>
 
       <div className={cn("mt-4 overflow-hidden rounded-2xl border", t.surfaceStatic)}>
         <div className="flex flex-col gap-4 p-6 sm:flex-row">
-          <div className={cn("mx-auto aspect-[3/4] w-40 shrink-0 overflow-hidden rounded-xl sm:mx-0", t.cover)}>
-            {character.image_path ? (
-              <img
-                src={getImageUrl(character.image_path) || ""}
-                alt={character.name}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className={cn("flex h-full items-center justify-center", t.coverPlaceholder)}>
-                <UserRound className="h-12 w-12" strokeWidth={1.5} />
-              </div>
-            )}
-          </div>
+          <CharacterAvatar
+            character={character}
+            className={cn("mx-auto aspect-[3/4] w-40 shrink-0 rounded-xl sm:mx-0", t.cover)}
+            fallbackClassName="text-4xl"
+          />
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-semibold text-ink">{character.name}</h1>
             <p className={cn("mt-2 text-sm", t.description)}>{blurb}</p>

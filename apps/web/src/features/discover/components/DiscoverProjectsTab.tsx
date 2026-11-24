@@ -11,7 +11,7 @@ import {
   Button,
   CardGrid,
   CardOverflowMenu,
-  CoverCard,
+  SuperCard,
   EmptyState,
   ErrorDisplay,
   LoadingSpinner,
@@ -137,7 +137,7 @@ export default function DiscoverProjectsTab({ search }: DiscoverProjectsTabProps
           <p className="mb-3 text-xs text-ink-faint">共 {total} 部作品</p>
           <CardGrid stagger density="compact">
             {items.map((p) => (
-              <CoverCard
+              <SuperCard
                 key={p.id}
                 density="compact"
                 title={p.title}

@@ -6,7 +6,6 @@ export type CutPanelLayout = {
   inspectorCollapsed: boolean;
   timelineCollapsed: boolean;
   focusMode: boolean;
-  sidebarRail: boolean;
 };
 
 export const CUT_LAYOUT_DEFAULTS: CutPanelLayout = {
@@ -17,7 +16,6 @@ export const CUT_LAYOUT_DEFAULTS: CutPanelLayout = {
   inspectorCollapsed: false,
   timelineCollapsed: false,
   focusMode: false,
-  sidebarRail: false,
 };
 
 const STORAGE_KEY = "axiforge-cut-layout";

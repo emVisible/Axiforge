@@ -32,7 +32,7 @@ export default function UserAccountMenu({ variant = "light" }: UserAccountMenuPr
         onClick={() => setOpen((v) => !v)}
         aria-label="账户菜单"
         aria-expanded={open}
-        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors ${triggerClass}`}
+        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${triggerClass}`}
       >
         {avatar ? (
           <span className="text-base leading-none">{avatar}</span>
@@ -40,7 +40,7 @@ export default function UserAccountMenu({ variant = "light" }: UserAccountMenuPr
           <UserRound className="h-3.5 w-3.5" strokeWidth={1.75} />
         )}
         <span className="max-w-[8rem] truncate">{loading ? "…" : displayLabel}</span>
-        <ChevronDown className="h-3 w-3 opacity-50" strokeWidth={1.75} />
+        <ChevronDown className={`h-3 w-3 opacity-50 transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.75} />
       </button>
 
       {open && (
@@ -52,7 +52,7 @@ export default function UserAccountMenu({ variant = "light" }: UserAccountMenuPr
             onClick={() => setOpen(false)}
           />
           <div
-            className={`absolute right-0 z-50 mt-2 w-56 rounded-xl border p-3 ${panelClass}`}
+            className={`animate-menu-in absolute right-0 z-50 mt-2 w-56 rounded-xl border p-3 ${panelClass}`}
           >
             <p className={`truncate text-sm font-medium ${isDark ? "text-white/90" : "text-ink"}`}>
               {displayLabel}

@@ -84,13 +84,22 @@ export default function SettingsPanel({
           onChange={(v) => patch({ autoDelayMs: v })}
         />
         <SliderRow
-          label="BGM 音量"
+          label="音乐音量"
           value={settings.bgmVolume}
           min={0}
           max={1}
           step={0.05}
           display={`${Math.round(settings.bgmVolume * 100)}%`}
           onChange={(v) => patch({ bgmVolume: v })}
+        />
+        <SliderRow
+          label="环境音量"
+          value={settings.ambienceVolume}
+          min={0}
+          max={1}
+          step={0.05}
+          display={`${Math.round(settings.ambienceVolume * 100)}%`}
+          onChange={(v) => patch({ ambienceVolume: v })}
         />
         <SliderRow
           label="语音音量"

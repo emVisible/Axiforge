@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { draftFromProse, parseAxs, printAxs } from '@axiforge/axs'
+import { parseAxs, printAxs } from '@axiforge/axs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AXIFORGE_APP, HUB_APPS_URL, probeHub, validateSelf } from './arboristBridge'
@@ -146,12 +146,8 @@ describe('导入本模块不产生任何 I/O', () => {
 
 describe('核心创作与 Hub 状态无关', () => {
   const snapshot = () => {
-    // `draftFromProse` 直接返回 AXS 文本；导出再导回是 `.axsp` 那条 IR 通路的最小形态
-    const axs = draftFromProse({
-      prose: '他推开门，屋里没有人。桌上放着一封没开封的信。',
-      title: '空屋',
-      roleNames: ['阿澈'],
-    })
+    // 导出再导回是 `.axsp` 那条 IR 通路的最小形态
+    const axs = '# 空屋\n他推开门，屋里没有人。桌上放着一封没开封的信。\n'
     return { axs, printed: printAxs(parseAxs(axs)) }
   }
 

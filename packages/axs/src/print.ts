@@ -77,6 +77,7 @@ function printChoiceOptions(
 
 function printEffect(effect: Effect): string {
   const val = printLiteral(effect.value);
+  const op = effect.operator === "add" ? "+=" : effect.operator === "sub" ? "-=" : "=";
   switch (effect.type) {
     case "flag":
       return `@flag ${effect.key} = ${val}`;
@@ -87,7 +88,7 @@ function printEffect(effect: Effect): string {
     case "codex_write":
       return `@codex ${effect.key} = ${val}`;
     case "relationship":
-      return `@relation ${effect.key} = ${val}`;
+      return `@relation ${effect.key} ${op} ${val}`;
     default:
       return `@${effect.type} ${effect.key} = ${val}`;
   }
@@ -152,6 +153,10 @@ function printInstruction(
       return [
         `@move ${reverseRole(instr.characterId, roles)} ${instr.position}`,
       ];
+    case "map":
+      return [
+        `@map ${instr.action}${instr.target ? ` ${instr.target}` : ""}`,
+      ];
     case "say": {
       const name = (instr.speaker ?? reverseRole(instr.characterId ?? "", roles)).trim();
       // 说话人解不出来时不能印成 `: 台词`：那一行回读会被 `parseDialogueLine` 的 `[^:(]+` 拒掉，
@@ -189,6 +194,7 @@ function idToBeatRef(id: string, beats: AxsBeat[]): string {
 function printBeatHeading(beat: AxsBeat): string {
   const parts: string[] = [`# ${beat.title}`];
   if (beat.stage) parts.push(`@stage(${beat.stage})`);
+  if (beat.chapter) parts.push(`[chapter: ${beat.chapter}]`);
   if (beat.key) parts.push(`[key: ${beat.key}]`);
   if (beat.isEnding || beat.endingLabel) {
     parts.push(`[ending: ${beat.endingLabel ?? "结局"}]`);

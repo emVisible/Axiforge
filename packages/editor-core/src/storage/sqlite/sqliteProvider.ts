@@ -23,6 +23,7 @@ import {
   deleteAchievement,
 } from "./runtimeLocal";
 import { asBool, parseJson, uuid } from "./rows";
+import type { ManuscriptDocument, RelationsMeta, WorldDocument } from "@axiforge/core";
 import type {
   AssetInput,
   AssetRefInput,
@@ -48,6 +49,7 @@ import type {
 import { err, ok } from "../types";
 import { applyMigrations, type SqlBackend } from "./backend";
 import { SqliteProjectStore } from "./sqliteProject";
+import { SqliteWorldLibrary } from "./sqliteWorlds";
 
 interface CharacterRow {
   id: string;
@@ -73,10 +75,13 @@ export class SqliteStorageProvider implements StorageProvider {
     private readonly authorId: string | null = null,
   ) {
     this.projectStore = new SqliteProjectStore(backend, authorId);
+    this.worldLibrary = new SqliteWorldLibrary(backend);
   }
 
   /** 工程域（projects / nodes / edges / scenes / roles）交给协作者持有 */
   private readonly projectStore: SqliteProjectStore;
+
+  readonly worldLibrary: SqliteWorldLibrary;
 
   async init(): Promise<void> {
     await applyMigrations(this.backend);
@@ -106,6 +111,21 @@ export class SqliteStorageProvider implements StorageProvider {
 
   saveNarrative(id: string, payload: NarrativePayload): Promise<StorageResult<void>> {
     return this.projectStore.saveNarrative(id, payload);
+  }
+
+  saveRelations(id: string, relations: RelationsMeta | null): Promise<StorageResult<void>> {
+    return this.projectStore.saveRelations(id, relations);
+  }
+
+  saveWorld(id: string, world: WorldDocument | null): Promise<StorageResult<void>> {
+    return this.projectStore.saveWorld(id, world);
+  }
+
+  saveManuscript(
+    id: string,
+    manuscript: ManuscriptDocument | null,
+  ): Promise<StorageResult<void>> {
+    return this.projectStore.saveManuscript(id, manuscript);
   }
 
   addProjectScene(id: string, scene: { title: string }): Promise<StorageResult<{ id: string }>> {

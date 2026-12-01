@@ -7,6 +7,9 @@
  * 该文件是 IR 的唯一 TS 真相源；后端编译器产出的 JSON 必须与之一致。
  */
 
+import type { RelationsMeta } from "./relationMeta";
+import type { MapInstruction } from "./map";
+import type { WorldDocument } from "./world";
 // ============================================================
 // 条件 / 效果（语义详见 conditions.ts）
 // ============================================================
@@ -71,11 +74,15 @@ export interface GroupCondition {
 /** 条件既可以是单条原子，也可以是一组（兼容 v1.0 两种格式） */
 export type Condition = AtomCondition | GroupCondition;
 
+export type EffectOperator = "set" | "add" | "sub";
+
 /** 完成一个 Beat 时应用的效果 */
 export interface Effect {
   type: EffectType;
   key: string;
   value: unknown;
+  /** 缺省 set；add/sub 只对数值关系维度生效 */
+  operator?: EffectOperator;
 }
 
 // ============================================================
@@ -243,7 +250,8 @@ export type Instruction =
   | TransitionInstruction
   | FxInstruction
   | WaitInstruction
-  | ChoiceInstruction;
+  | ChoiceInstruction
+  | MapInstruction;
 
 export type InstructionOp = Instruction["op"];
 
@@ -372,10 +380,10 @@ export interface StoryPackage {
   characterProfiles?: CharacterProfile[];
   /** 参与跨作品 Codex 的角色 ref id 列表（v1.6） */
   codexScope?: string[];
-  /** 项目成就定义（v2 Ginkgo；Python 编译器输出 null） */
   achievements?: AchievementDefinition[] | null;
+  relations?: RelationsMeta | null;
+  world?: WorldDocument | null;
 }
-
 /** 初始运行时变量（存档记忆在 v1.2 接入） */
 export interface RuntimeVariables {
   memory: Record<string, unknown>;

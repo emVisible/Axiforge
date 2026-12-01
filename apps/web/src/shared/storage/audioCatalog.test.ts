@@ -2,7 +2,13 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { AUDIO_AMBIENCE, AUDIO_GROUPS, AUDIO_ONE_SHOTS, ambienceTrack } from "./audioCatalog";
+import {
+  AUDIO_AMBIENCE,
+  AUDIO_GROUPS,
+  AUDIO_ONE_SHOTS,
+  ambienceTrack,
+  audioLayerKey,
+} from "./audioCatalog";
 
 const PUBLIC = join(import.meta.dirname, "../../../public");
 
@@ -33,6 +39,14 @@ describe("官方音频目录", () => {
       expect(ambienceTrack(amb)).toBe(`audio-amb:${amb.id}`);
       expect(existsSync(join(PUBLIC, amb.src)), `${amb.name} 缺文件`).toBe(true);
     }
+  });
+
+  it("逐层音量键稳定且唯一", () => {
+    const keys = AUDIO_GROUPS.flatMap((group) =>
+      group.layers.map((layer) => audioLayerKey(group, layer)),
+    );
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys.every((key) => key.includes("#/media/audio/"))).toBe(true);
   });
 
   it("每个组合同时喂音乐与环境总线；雨夜·轻钢琴有独立钢琴层", () => {

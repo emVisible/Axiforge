@@ -6,6 +6,17 @@
  */
 
 export * from "./ir";
+export * from "./relationMeta";
+export * from "./world";
+export * from "./map";
+export * from "./fragment";
+export * from "./fragmentPackage";
+export * from "./manuscript";
+export * from "./worldV2";
+export * from "./worldV2Normalize";
+export * from "./worldV2Validate";
+export * from "./worldV2Migrate";
+export * from "./worldV2Package";
 export * from "./conditions";
 export * from "./engine";
 export * from "./compiler";

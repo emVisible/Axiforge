@@ -1,5 +1,9 @@
 import { useEffect, useRef } from "react";
 import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
+import {
+  slashCompletion,
+  type EverydayChoices,
+} from "../lib/slashCompletions";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
@@ -116,6 +120,7 @@ function axsCompletions(
   directives: string[],
   beatTitles: string[],
   assetRefs: string[],
+  everyday: EverydayChoices,
 ) {
   return autocompletion({
     override: [
@@ -124,6 +129,15 @@ function axsCompletions(
         const beforeCursor = line.text.slice(0, context.pos - line.from);
 
         // `->` / `→` 之后补 Beat 标题：直接解决“跳转目标未找到”的头号来源
+        const slash = slashCompletion(beforeCursor, everyday);
+        if (slash) {
+          return {
+            from: context.pos - slash.word.length,
+            options: slash.options,
+            validFor: /^\S*$/,
+          };
+        }
+
         const target = beatTargetCompletion(beforeCursor, beatTitles);
         if (target) {
           return {
@@ -181,6 +195,7 @@ interface AxsCodeEditorProps {
   roleNames: string[];
   directives: string[];
   assetRefs?: string[];
+  everydayChoices?: EverydayChoices;
   beatTitles?: string[];
   insertRequest?: { text: string; seq: number } | null;
   scrollNonce?: number;
@@ -196,6 +211,7 @@ export default function AxsCodeEditor({
   roleNames,
   directives,
   assetRefs = [],
+  everydayChoices = { bg: [], bgm: [], ambience: [], roles: [] },
   beatTitles = [],
   insertRequest = null,
   scrollNonce = 0,
@@ -227,7 +243,7 @@ export default function AxsCodeEditor({
       lintGutter(),
       lintCompartment.current.of(axsLinter(() => diagnosticsRef.current)),
       completionCompartment.current.of(
-        axsCompletions(roleNames, directives, beatTitles, assetRefs),
+        axsCompletions(roleNames, directives, beatTitles, assetRefs, everydayChoices),
       ),
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
@@ -277,11 +293,11 @@ export default function AxsCodeEditor({
       effects: [
         lintCompartment.current.reconfigure(axsLinter(() => diagnosticsRef.current)),
         completionCompartment.current.reconfigure(
-          axsCompletions(roleNames, directives, beatTitles, assetRefs),
+          axsCompletions(roleNames, directives, beatTitles, assetRefs, everydayChoices),
         ),
       ],
     });
-  }, [diagnostics, roleNames, directives, beatTitles, assetRefs]);
+  }, [diagnostics, roleNames, directives, beatTitles, assetRefs, everydayChoices]);
 
   useEffect(() => {
     const view = viewRef.current;

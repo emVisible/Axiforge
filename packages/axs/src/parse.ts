@@ -12,6 +12,7 @@ import type {
 } from "./types";
 import { assignBeatIds, buildEdges, parseChoiceLine, parseJumpLine } from "./edges";
 import { parseCondition, parseLiteral } from "./condition";
+import { normalizeEverydayLine } from "./everyday";
 import { parseStageInstruction, resolveRole } from "./instructions";
 
 // 目标解析与边物化在 ./edges（G1 行数预算下按域外提）。
@@ -36,7 +37,7 @@ function parseHeadingLine(
   diagnostics: AxsDiagnostic[],
 ): Pick<
   AxsBeat,
-  "title" | "stage" | "key" | "isEnding" | "endingLabel" | "trigger"
+  "title" | "stage" | "key" | "chapter" | "isEnding" | "endingLabel" | "trigger"
 > | null {
   const m = raw.match(/^(#{1,2})\s+(.+)$/);
   if (!m) return null;
@@ -44,6 +45,7 @@ function parseHeadingLine(
   let rest = m[2]!.trim();
   let stage: string | null = null;
   let key: string | null = null;
+  let chapter: string | null = null;
   let endingLabel: string | null = null;
   let trigger: Condition | null = null;
   let isEnding = false;
@@ -52,6 +54,12 @@ function parseHeadingLine(
   if (stageM) {
     stage = stageM[1]!.trim() || null;
     rest = rest.replace(stageM[0], " ").trim();
+  }
+
+  const chapterM = rest.match(/\[chapter:\s*([^\]]+)\]/i);
+  if (chapterM) {
+    chapter = chapterM[1]!.trim() || null;
+    rest = rest.replace(chapterM[0], " ").trim();
   }
 
   const bracketRe = /\[([^\]]+)\]/g;
@@ -98,7 +106,7 @@ function parseHeadingLine(
     return null;
   }
 
-  return { title, stage, key, isEnding, endingLabel, trigger };
+  return { title, stage, key, chapter, isEnding, endingLabel, trigger };
 }
 
 function parseEffectDirective(
@@ -110,7 +118,7 @@ function parseEffectDirective(
   const effectType = EFFECT_TYPE_MAP[cmd];
   if (!effectType) return null;
 
-  const eq = args.match(/^(.+?)\s*=\s*(.+)$/);
+  const eq = args.match(/^(.+?)\s*(\+=|-=|=)\s*(.+)$/);
   if (!eq) {
     diagnostics.push({
       line: lineNo,
@@ -120,16 +128,33 @@ function parseEffectDirective(
     return null;
   }
 
-  let key = eq[1]!.trim();
-  const value = parseLiteral(eq[2]!);
-
-  if (cmd === "state" || cmd === "codex") {
-    // already character.key form
-  } else {
-    key = key;
+  const key = eq[1]!.trim();
+  const symbol = eq[2]!;
+  const value = parseLiteral(eq[3]!);
+  if (symbol !== "=" && effectType !== "relationship") {
+    diagnostics.push({
+      line: lineNo,
+      message: `只有关系维度支持 ${symbol}；@${cmd} 请使用 =`,
+      severity: "warning",
+    });
+    return { type: effectType, key, value };
+  }
+  if (symbol !== "=" && typeof value !== "number") {
+    diagnostics.push({
+      line: lineNo,
+      message: `关系增量必须是数字：@${cmd} ${key} ${symbol} ${String(value)}`,
+      severity: "warning",
+    });
+    return null;
   }
 
-  return { type: effectType, key, value };
+  return {
+    type: effectType,
+    key,
+    value,
+    ...(symbol === "+=" ? { operator: "add" as const } : {}),
+    ...(symbol === "-=" ? { operator: "sub" as const } : {}),
+  };
 }
 
 function parseDirectiveLine(
@@ -235,8 +260,7 @@ export function parseAxs(source: string, options: ParseOptions = {}): AxsDocumen
 
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1;
-    const line = lines[i]!;
-    const trimmed = line.trim();
+    let trimmed = lines[i]!.trim();
 
     if (!trimmed || trimmed.startsWith("//")) continue;
 
@@ -250,6 +274,7 @@ export function parseAxs(source: string, options: ParseOptions = {}): AxsDocumen
         line: lineNo,
         stage: heading.stage,
         key: heading.key,
+        chapter: heading.chapter,
         isEnding: heading.isEnding,
         endingLabel: heading.endingLabel,
         trigger: heading.trigger,
@@ -263,14 +288,27 @@ export function parseAxs(source: string, options: ParseOptions = {}): AxsDocumen
     }
 
     if (!current) {
-      if (trimmed) {
-        diagnostics.push({
-          line: lineNo,
-          message: "Beat 内容出现在标题之前",
-          severity: "warning",
-        });
-      }
-      continue;
+      // 无标题短篇：第一段内容自动成为一个名为「开始」的 Beat
+      current = {
+        id: "",
+        title: "开始",
+        line: lineNo,
+        stage: null,
+        key: null,
+        chapter: null,
+        isEnding: false,
+        endingLabel: null,
+        trigger: null,
+        script: [],
+        lineMap: [],
+        effects: [],
+        jumps: [],
+        passthrough: [],
+      };
+    }
+
+    if (trimmed.startsWith("/")) {
+      trimmed = normalizeEverydayLine(trimmed, options, lineNo, diagnostics);
     }
 
     const jump = parseJumpLine(trimmed);

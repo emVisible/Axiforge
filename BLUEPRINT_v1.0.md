@@ -10,11 +10,11 @@
 
 **取证结论（全部指到源码，非推定）**
 
-1. **【执行「发射器改造」前置取证时自我纠正】AI 通路不是「摸不到」，而是早已接通并摆在了用户面前。** 端点是 `@editor_ai_router.post("/prose-to-script")` 与 `"/prose-to-axs"`（`backend/app/domains/narrative/router.py:358,371`，前缀 `/api/v1/editor/ai`），前端封装在 `shared/api/ai.ts:6,20`，两个活入口：`ScriptEditor.tsx:110`（AI 草稿 → 替换/追加脚本）与 `StoryEditPage.tsx:125`（传记 → 「AXS 草稿」面板 + `:142` 复制到剪贴板）。**本文件初稿写的「`llm/router.py` 只有 /health、产品里摸不到」是扫描面取窄造成的误判**（只看了 `llm/` 目录，没扫 `narrative/router.py`），已在 ADR-027 同步纠正。三个 provider 都实现了 `prose_to_axs`、`llm/service.py:72` 带来源归因——这部分结论不变。
-2. **仓库里存在三套互不兼容的 AXS 方言，而 AI 通路输出的不是 canonical 那一套。** canonical 由 `packages/axs` 定义：`@bg` / `@bgm … loop` / `@se` / `@voice` / `@wait ms` / `@transition kind ms` / `@fx` / `@camera` / `@show 角色 [表情]` / `@hide` / `@move`（见 `packages/axs/src/print.ts:85-140`），且 `【` 在 `parse.ts` 与 `print.ts` 里各出现 **0 次**，ADR-016 内也是 0 次。但 `narrative/ai_draft.py:97-110` 的发射器写的是 `【背景 x】` `【音乐 x】` `【转场 fade】` `【特效 flash】`；`llm/prompts.py:30` 还**教模型**输出 `【背景】【音乐】【转场】`；同一发射器的对白写 `speaker: 台词`（半角）而提示词写 `角色：台词`（全角）。
-   → 根因比「方言不统一」更具体：**Python 完全不认识 canonical**（扫描面 `backend/app/**/*.py`，grep `@bg` / `@show` / `startswith("@")` 零命中），于是 `【】` 被造出来充当「模型 ↔ Python」的私有交换格式——`prompts.py:30` 教它、`axs_to_script()`（`ai_draft.py:127-141`，第二解析器，仅在 `service.py:105-107` 且 source≠rules 时回读）读它、`script_to_axs` 写它，自成一闭环。越过边界的那一刻——以「AXS 草稿」的名义交给用户——才是缺陷。
+1. **【执行「发射器改造」前置取证时自我纠正】AI 通路不是「摸不到」，而是早已接通并摆在了用户面前。** 端点是 `@editor_ai_router.post("/prose-to-script")` 与 `"/prose-to-axs"`（`backend/app/domains/narrative/router.py,371`，前缀 `/api/v1/editor/ai`），前端封装在 `旧 AI 客户端（已删除）`，两个活入口：`ScriptEditor.tsx:110`（AI 草稿 → 替换/追加脚本）与 `StoryEditPage.tsx:125`（传记 → 「AXS 草稿」面板 + `:142` 复制到剪贴板）。**本文件初稿写的「`llm/router.py` 只有 /health、产品里摸不到」是扫描面取窄造成的误判**（只看了 `llm/` 目录，没扫 `narrative/router.py`），已在 ADR-027 同步纠正。三个 provider 都实现了 `prose_to_axs`、`旧 LLM 服务（已删除）` 带来源归因——这部分结论不变。
+2. **仓库里存在三套互不兼容的 AXS 方言，而 AI 通路输出的不是 canonical 那一套。** canonical 由 `packages/axs` 定义：`@bg` / `@bgm … loop` / `@se` / `@voice` / `@wait ms` / `@transition kind ms` / `@fx` / `@camera` / `@show 角色 [表情]` / `@hide` / `@move`（见 `packages/axs/src/print.ts:85-140`），且 `【` 在 `parse.ts` 与 `print.ts` 里各出现 **0 次**，ADR-016 内也是 0 次。但 `narrative/旧 AI 草稿（已删除）` 的发射器写的是 `【背景 x】` `【音乐 x】` `【转场 fade】` `【特效 flash】`；`旧提示词服务（已删除）` 还**教模型**输出 `【背景】【音乐】【转场】`；同一发射器的对白写 `speaker: 台词`（半角）而提示词写 `角色：台词`（全角）。
+   → 根因比「方言不统一」更具体：**Python 完全不认识 canonical**（扫描面 `backend/app/**/*.py`，grep `@bg` / `@show` / `startswith("@")` 零命中），于是 `【】` 被造出来充当「模型 ↔ Python」的私有交换格式——`prompts.py:30` 教它、`axs_to_script()`（`旧 AI 草稿（已删除）`，第二解析器，仅在 `service.py:105-107` 且 source≠rules 时回读）读它、`script_to_axs` 写它，自成一闭环。越过边界的那一刻——以「AXS 草稿」的名义交给用户——才是缺陷。
    → 后果是**静默降级而非报错**：canonical 的兜底把任何非 `@`、非 `\`、不含 ASCII 冒号的行一律当旁白（`parse.ts:142/297/303/312`），零 diagnostic。用户把草稿粘进文本轨即变形：`【背景 教堂】` 变旁白、全角冒号的对白丢说话人、`*旁白*` 星号留在正文。
-   → **输入侧要分清，别误伤**：`ScriptEditor.tsx:179-188` 里的 `【旁白：…】` 是「粘贴散文/大纲」的**输入速记**，`biographyToProse`（`storyToAxs.ts:4-5`）同理。这是正当用法，本版不废除——废除的是 `【】` 的 **AXS 身份**。
+   → **输入侧要分清，别误伤**：`ScriptEditor.tsx:179-188` 里的 `【旁白：…】` 是「粘贴散文/大纲」的**输入速记**，`biographyToProse`（`旧传记转换（已删除）`）同理。这是正当用法，本版不废除——废除的是 `【】` 的 **AXS 身份**。
 3. **AXS 的表达力不缺。** 演出指令集 12 条齐备（上一条），示范作与 golden 机制（编译器 TS/Python golden 6/6）也在。所以「更进演绎」不需要扩语法，需要的是**语法单一真相源 + 一条能把内容填进去的通路**。
 4. **桌面态连模型要过 CORS 这一关。** `tauri.conf.json` 的 `csp: null`，`capabilities/default.json` 无任何 http 权限；webview 直连本机 Ollama 属跨源，Ollama 默认白名单放行 `http://localhost:*` 而不含 `tauri://localhost`。已选路径是「文档要求用户自配 `OLLAMA_ORIGINS`」，代价是首启体验不确定——所以下限必须由 rules 兜底守住。
 
@@ -33,7 +33,7 @@
 
 ## 2. Success Criteria (checkable)
 
-- **C1 方言单一**：AI 通路（rules + 两个远程 provider 的 mock 输出）产出的文本，`packages/axs` 解析成功率 100%，且 `parse → print → parse` 幂等。`【背景】` `【音乐】` 一类旧形态在**产品代码路径里不再产生**（扫描面：`backend/app/domains/llm/**` 与 `backend/app/domains/narrative/ai_draft.py`）。
+- **C1 方言单一**：AI 通路（rules + 两个远程 provider 的 mock 输出）产出的文本，`packages/axs` 解析成功率 100%，且 `parse → print → parse` 幂等。`【背景】` `【音乐】` 一类旧形态在**产品代码路径里不再产生**（扫描面：`backend/app/domains/llm/**` 与 `backend/app/domains/narrative/旧 AI 草稿（已删除）`）。
 - **C2 TS 真相源**：散文→指令序列的规则引擎在 `packages/axs` 有一份 TS 实现并被测试覆盖；Python 侧不再有第二套独立的切句/归属规则表。
 - **C3 共享向量**：`testdata/axs-draft/*.json` 一份向量集，TS runner 与 Python runner 各跑同一批，**退出码单独可取**；任一端偏离即红。
 - **C4 离线下限**：零网络、零模型条件下能产出 ≥1 拍合法 AXS（含 `say` 与至少一条舞台指令），且该断言在 node 测试里跑得到（不靠 e2e——桌面支在 Playwright 下结构上永不可达，此判据形态已在上版验证）。
@@ -102,16 +102,16 @@
 2. 分隔符（全角/半角）差异可能牵扯既有示范作与 `.axs` 存量文本；处置是先出「AXS 方言对照表」那一项再动代码，不靠猜。
 3. 共享向量有新立第三真相源的风险；约束写死：向量只描述「输入→canonical 输出」，两端不得把其内容当实现复制。
 4. 桌面直连本机模型受 CORS 与用户配置影响，非确定性；因此 C4 把 rules 的下限当验收项而非兜底备注。
-5. 修 Python 发射器会改变既有 `/llm` 相关行为——目前无端点、无消费者，判定为低风险（扫描面：`apps/web/src/shared/api/llm.ts` 只调 health）。
+5. 修 Python 发射器会改变既有 `/llm` 相关行为——目前无端点、无消费者，判定为低风险（扫描面：`旧 LLM 客户端（已删除）` 只调 health）。
 
 ---
 
 ## 8. Change Log
 
-- v1.0 draft（2026-09-25）：人类给出「支持演绎模式」的宽指令，经两轮前沿问答锁定语义（AXS 语法层创作端 AI 辅助，非运行时即兴）、内核落点（TS 真相源 + 双端 golden）、冲突策略（只出建议、采纳才落文）、离线下限（rules 必须独立成拍）、模型接入路径（webview fetch + 文档要求 OLLAMA_ORIGINS）。取证发现本版的真正阻塞项是三套 AXS 方言并存（`parse.ts` 内 `【` 计数 0 vs `ai_draft.py:97-110` 与 `prompts.py:30` 的 `【】` 形态），以及后端 AI 能力齐备却只有 `/health` 一条路由。据此把 M1 定为方言统一而非接模型。待人类确认后转 confirmed 进 Forge。
+- v1.0 draft（2026-09-25）：人类给出「支持演绎模式」的宽指令，经两轮前沿问答锁定语义（AXS 语法层创作端 AI 辅助，非运行时即兴）、内核落点（TS 真相源 + 双端 golden）、冲突策略（只出建议、采纳才落文）、离线下限（rules 必须独立成拍）、模型接入路径（webview fetch + 文档要求 OLLAMA_ORIGINS）。取证发现本版的真正阻塞项是三套 AXS 方言并存（`parse.ts` 内 `【` 计数 0 vs `旧 AI 草稿（已删除）` 与 `prompts.py:30` 的 `【】` 形态），以及后端 AI 能力齐备却只有 `/health` 一条路由。据此把 M1 定为方言统一而非接模型。待人类确认后转 confirmed 进 Forge。
 - v1.1 首项任务结案（2026-09-25）：对照表与 ADR-027 落盘（`docs/ADR/027-axs-single-grammar-authority.md`，已登记进 `docs/ADR/README.md`）。执行时把 §1 的判断**收紧了两处**：① 危险不是「解析失败」而是「静默降级」——canonical 的分派兜底把任何非 `@`、非 `\`、不含 ASCII 冒号的行当旁白（`parse.ts:142/297/303/312`），所以 `【背景 教堂】` 会被原样读给玩家听、全角冒号的对白会丢说话人，且**不产生任何 diagnostic**；② 规则引擎只覆盖 12 条 canonical 指令中的 5 条，`@camera`/`@show`/`@hide`/`@move` 整层不可生成——镜头语言正是「演出上限」最吃的那层，故 M1 不承诺离线也能出镜头。ADR 另立两条欠账：Python 侧 `axs_to_script()` 是第二解析器（须废除）、全角冒号应给 lint 诊断而非放宽解析（本轮不做）。发射器行号在提交前用 grep 逐个复核过（narration `:125-126`、choice `:127-130`、拍标题 `:141-153`），初稿曾按位置推算而偏一到两行。
-- v1.2 发射器改造的前置取证（2026-09-25）：**推翻 §1 第 1 条自己写下的结论**。原写「AI 通路摸不到、`llm/router.py` 只有 /health」，实测端点一直在 narrative 路由上（`/api/v1/editor/ai/prose-to-script` 与 `prose-to-axs`，`router.py:358,371`），并有 `ScriptEditor.tsx:110` 与 `StoryEditPage.tsx:125` 两个活入口——误判成因是扫描面只取了 `llm/` 目录。缺陷因此从「接上会变形」升级为「**已经在用户眼前，粘贴即变形**」。同批查出根因：Python 对 canonical 零认知（`backend/app/**/*.py` grep `@bg` / `@show` / `startswith("@")` 零命中），`【】` 是为「模型 ↔ Python」造的私有交换格式，`axs_to_script` 是它的回读器。三条连带调整：① 新增「废除 Python 侧模型文本回读、改由前端 `parseAxs` 解析」一项（M1，且与发射器改造**必须同批**，否则 LLM 路径会把指令静默读成旁白，比现状更糟）；② 「端点」那一项从「新建」改写为「改造既有端点 + 补降级归因」；③ ADR-027 明确**只废 `【】` 的 AXS 身份，不废输入侧散文速记**（UI 帮助文案与 `biographyToProse` 属正当用法，另加用例守住）。过程失误一并记录：插入新增项时误覆盖了「内核入 TS」那一行任务，已读回原文恢复。
-- v1.3 M1 落地（2026-09-25）：发射器改 canonical（标题不再跟空行、旁白不再套星号、舞台指令改 `@` 前缀、选项按 canonical 排在拍末、以 `@> #\` 开头的旁白加反斜杠）；`axs_to_script` 第二解析器删除，端点加 `axs`/`needs_parse`，解析交回前端 `applyDraft`（放在 `shared/api/ai.ts` 里与端点同处，契约改动就不可能忘掉解码器）；提示词只教 canonical；4 条**手写**向量 + 两端 runner（Python 验「发射器 reproduces 期望文本」，TS 验「期望文本是合法 canonical 且 print 回到自身」）。
+- v1.2 发射器改造的前置取证（2026-09-25）：**推翻 §1 第 1 条自己写下的结论**。原写「AI 通路摸不到、`llm/router.py` 只有 /health」，实测端点一直在 narrative 路由上（`/api/v1/editor/ai/prose-to-script` 与 `prose-to-axs`，`router.py,371`），并有 `ScriptEditor.tsx:110` 与 `StoryEditPage.tsx:125` 两个活入口——误判成因是扫描面只取了 `llm/` 目录。缺陷因此从「接上会变形」升级为「**已经在用户眼前，粘贴即变形**」。同批查出根因：Python 对 canonical 零认知（`backend/app/**/*.py` grep `@bg` / `@show` / `startswith("@")` 零命中），`【】` 是为「模型 ↔ Python」造的私有交换格式，`axs_to_script` 是它的回读器。三条连带调整：① 新增「废除 Python 侧模型文本回读、改由前端 `parseAxs` 解析」一项（M1，且与发射器改造**必须同批**，否则 LLM 路径会把指令静默读成旁白，比现状更糟）；② 「端点」那一项从「新建」改写为「改造既有端点 + 补降级归因」；③ ADR-027 明确**只废 `【】` 的 AXS 身份，不废输入侧散文速记**（UI 帮助文案与 `biographyToProse` 属正当用法，另加用例守住）。过程失误一并记录：插入新增项时误覆盖了「内核入 TS」那一行任务，已读回原文恢复。
+- v1.3 M1 落地（2026-09-25）：发射器改 canonical（标题不再跟空行、旁白不再套星号、舞台指令改 `@` 前缀、选项按 canonical 排在拍末、以 `@> #\` 开头的旁白加反斜杠）；`axs_to_script` 第二解析器删除，端点加 `axs`/`needs_parse`，解析交回前端 `applyDraft`（放在 `旧 AI 客户端（已删除）` 里与端点同处，契约改动就不可能忘掉解码器）；提示词只教 canonical；4 条**手写**向量 + 两端 runner（Python 验「发射器 reproduces 期望文本」，TS 验「期望文本是合法 canonical 且 print 回到自身」）。
   **红过的证据**：把向量产物临时改回 `【背景】` 方言，TS 报 `expected ['narration','narration',…] to equal ['bg','bgm','say','narration']`、退出码 1，还原后 0——**且 diagnostics 全程为空**，这直接证明「无诊断 + 可回印」两条判据都放过方言，只有断言 op 序列才有判别力（此认知来自动手前的反向推演，实现时又补了一遍实测）。
   两处偏离如实登记：① 语法门禁未另立 `.mjs` 脚本，改判为 vitest runner 承担（同一裁决写两处就是第二个真相源，且 vitest 已在 `pnpm gates` 链内）；② 「提示词不再出现 `【`」这条验收句按实测改写——现存 1 行是我加的**禁止句**而非格式示例，为了让勾成立而删掉有用的禁止语是错的。
   棘轮两次作用：`ScriptEditor` 一度涨到 628 > 615 被拦，处置是把逻辑并出门点文件而非调高基线，最终回到 615；`OutlinerPanel` 因上轮改动变短，基线 625 → 623 已收紧锁定。

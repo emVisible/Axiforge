@@ -5,6 +5,7 @@ import type { Instruction, Condition } from "@axiforge/core";
 import type { AxsDiagnostic } from "@axiforge/axs";
 import type { NarrativeSyncRequest } from "@/shared/api/editor";
 import { useDeleteProject } from "@/shared/hooks/useProjects";
+import { formatEverydayAxs } from "@/shared/lib/everydayAxs";
 import type { SimTarget } from "../components/ConditionSimulator";
 import { addEdge } from "../flow/FlowCanvas";
 import {
@@ -43,6 +44,8 @@ import {
   kernelNodeFromRf,
 } from "./editorProjection";
 import { exportProjectMarkdown } from "../lib/exportProjectMarkdown";
+import { useProjectRelations } from "../relation/useProjectRelations";
+import { useToast } from "./useToast";
 import { routes } from "@/shared/lib/routes";
 import {
   axsToSyncPayload,
@@ -67,7 +70,7 @@ import {
 import type { StorageProvider } from "@axiforge/editor-core";
 
 
-export type EditorMode = "cut" | "flow" | "writer";
+export type EditorMode = "cut" | "flow" | "writer" | "relation" | "world" | "manuscript";
 
 export function useProjectEditor(id: string) {
   const navigate = useNavigate();
@@ -96,10 +99,7 @@ export function useProjectEditor(id: string) {
     [selectedId, draft, dragPositions],
   );
 
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "success" | "error";
-  } | null>(null);
+  const { toast, setToast, showToast } = useToast();
   const [saving, setSaving] = useState(false);
   const [hoveredEdge, setHoveredEdge] = useState<string | null>(null);
   const [activePanel, setActivePanel] = useState<PanelTab>("content");
@@ -264,10 +264,8 @@ export function useProjectEditor(id: string) {
     setEditorMode("writer");
   }, [projectAxsFromCanvasState, rolesMap, selectedNode, axsDirty, axsSource]);
 
-  const showToast = (m: string, t: "success" | "error" = "success") => {
-    setToast({ message: m, type: t });
-    setTimeout(() => setToast(null), 2500);
-  };
+  const { relations, setRelations, saveRelationsMeta } =
+    useProjectRelations(providerRef, id!, showToast);
   const undo = useCallback(() => {
     if (undoJournal()) showToast("已撤销");
   }, [undoJournal]);
@@ -331,6 +329,7 @@ export function useProjectEditor(id: string) {
       if (cancelled) return;
       setProjectLoading(false);
       if (res.ok) {
+        setRelations(res.data.relations ?? null);
         setProject(bundleToResponse(res.data));
       } else if (res.error.code === "not_found") {
         showToast(`工程不存在或已删除`, "error");
@@ -720,17 +719,16 @@ export function useProjectEditor(id: string) {
       const rolesMap = Object.fromEntries(
         projectRoles.map((r) => [r.name, r.characterRefId]),
       );
+      const source = formatEverydayAxs(axsSource, rolesMap);
       const payload = axsToSyncPayload(
-        axsSource,
+        source,
         rolesMap,
         project.scenes || [],
         allProjectNodes,
       );
       await dispatchSaveNarrative(payload);
-      dispatch(
-        { kind: "axs.import", source: axsSource, roles: rolesMap },
-        "writer",
-      );
+      dispatch({ kind: "axs.import", source, roles: rolesMap }, "writer");
+      if (source !== axsSource) setAxsSource(source);
       await refreshProject();
       showToast("剧本已保存");
     } catch (e) {
@@ -973,6 +971,8 @@ export function useProjectEditor(id: string) {
     outliner,
     handleDeleteProject,
     projectRoles,
+    relations,
+    saveRelationsMeta,
     itemOptions,
     currentScene,
     draft,

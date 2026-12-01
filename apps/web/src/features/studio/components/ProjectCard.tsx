@@ -10,9 +10,11 @@ import type { ProjectResponse } from "@/shared/types/project";
  */
 export default function ProjectCard({
   project,
+  worldName,
   onDelete,
 }: {
   project: ProjectResponse;
+  worldName?: string;
   onDelete: () => void;
 }) {
   const cover = getImageUrl(project.cover_image);
@@ -51,6 +53,11 @@ export default function ProjectCard({
           <Badge variant={project.is_public ? "emerald" : "default"} size="sm">
             {project.is_public ? "公开" : "私有"}
           </Badge>
+          {worldName && (
+            <Badge variant="brand" size="sm">
+              <span className="max-w-[10rem] truncate">世界 · {worldName}</span>
+            </Badge>
+          )}
           {project.mechanism && (
             <Badge variant="default" size="sm">
               {project.mechanism}

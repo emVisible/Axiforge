@@ -11,6 +11,7 @@ interface WriterStudioViewProps {
   scrollToLine?: number | null;
   onBeatSelect?: (beat: { id: string; line: number; title: string }) => void;
   onOpenInFlow?: (nodeId: string) => void;
+  relationDimensions?: readonly string[];
 }
 
 export default function WriterStudioView(props: WriterStudioViewProps) {

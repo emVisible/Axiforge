@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { Instruction, InstructionOp } from "@axiforge/core";
 import {
   OP_LABEL,
@@ -6,13 +6,10 @@ import {
   POSITIONS,
   defaultInstruction,
 } from "./instructionOps";
-import { Input, Select, Textarea, cn, labelSm, Button } from "@/shared/components/ui";
+import { Input, Select, Textarea, cn, labelSm } from "@/shared/components/ui";
 import ChoiceOptionsEditor from "./ChoiceOptionsEditor";
 import BgInstructionFields from "./BgInstructionFields";
 import AudioInstructionFields from "./AudioInstructionFields";
-import { applyDraft, requestDraft } from "@/shared/api/draftDispatch";
-import LlmStatusBadge from "@/shared/components/LlmStatusBadge";
-import { getCreatorId } from "@/shared/lib/creatorId";
 
 interface RoleOption {
   characterRefId: string;
@@ -44,38 +41,12 @@ export default function ScriptEditor({
   onChange,
   highlightIndex = null,
 }: ScriptEditorProps) {
-  const [aiOpen, setAiOpen] = useState(false);
-  const [prose, setProse] = useState("");
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [aiRun, setAiRun] = useState<{ source?: string; degradedFrom?: string }>({});
   const highlightRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (highlightIndex == null || highlightIndex < 0) return;
     highlightRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [highlightIndex]);
-
-  const runAiDraft = async (mode: "replace" | "append") => {
-    if (!prose.trim()) return;
-    setAiBusy(true);
-    setAiError(null);
-    try {
-      const res = await requestDraft({
-        prose,
-        roleNames: roles.map((r) => r.name),
-        authorId: getCreatorId(),
-      });
-      setAiRun({ source: res.source, degradedFrom: res.degradedFrom });
-      onChange(applyDraft(res, script, mode));
-      setAiOpen(false);
-      setProse("");
-    } catch (e) {
-      setAiError(e instanceof Error ? e.message : "生成失败，请检查格式后重试");
-    } finally {
-      setAiBusy(false);
-    }
-  };
 
   const patch = (index: number, next: Instruction) => {
     onChange(script.map((s, i) => (i === index ? next : s)));
@@ -112,54 +83,9 @@ export default function ScriptEditor({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-2xs leading-relaxed text-ink-muted">
-          演出脚本按顺序播放。填写后将取代下方「内容」的单句对话（ADR-009）。
-        </p>
-        <div className="flex shrink-0 items-center gap-2">
-          <LlmStatusBadge lastSource={aiRun.source} degradedFrom={aiRun.degradedFrom} />
-          <button
-            type="button"
-            onClick={() => setAiOpen(true)}
-            className="rounded-lg border border-brand/30 px-2 py-1 text-3xs text-brand hover:bg-brand/10"
-          >
-            AI 草稿
-          </button>
-        </div>
-      </div>
-
-      {aiOpen && (
-        <div className="rounded-xl border border-brand/20 bg-brand/5 p-3 space-y-2">
-          <p className="text-2xs text-ink-muted">
-            粘贴散文/大纲。格式：<code className="text-3xs">角色名：台词</code>、
-            <code className="text-3xs">【旁白：…】</code>、
-            <code className="text-3xs">{"> 选项A | 选项B"}</code>
-          </p>
-          <Textarea
-            rows={6}
-            value={prose}
-            onChange={(e) => setProse(e.target.value)}
-            placeholder={"【旁白：雨夜。】\n晏纱：……你为什么会来这里？\n> 我来帮你 | 只是路过"}
-          />
-          {aiError && <p className="text-2xs text-red-500">{aiError}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" loading={aiBusy} onClick={() => runAiDraft("replace")}>
-              替换脚本
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              loading={aiBusy}
-              onClick={() => runAiDraft("append")}
-            >
-              追加到末尾
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setAiOpen(false)}>
-              取消
-            </Button>
-          </div>
-        </div>
-      )}
+      <p className="text-2xs leading-relaxed text-ink-muted">
+        演出脚本按顺序播放。填写后将取代下方「内容」的单句对话（ADR-009）。
+      </p>
 
       {script.length === 0 && (
         <div className="rounded-xl border border-dashed border-border bg-canvas/50 px-3 py-6 text-center text-xs text-ink-muted">

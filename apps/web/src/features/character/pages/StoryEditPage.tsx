@@ -1,5 +1,4 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
-import { copyText } from "@/shared/lib/clipboard";
 import { useParams } from "react-router";
 import { useStory, useUpdateStory } from "@/shared/hooks/useStories";
 import { useCharacter } from "@/shared/hooks/useCharacters";
@@ -7,10 +6,6 @@ import { ErrorDisplay, Button, BackLink, LoadingSpinner } from "@/shared/compone
 import Shell from "@/shared/components/Shell";
 import ReactMarkdown from "react-markdown";
 import { routes } from "@/shared/lib/routes";
-import { requestAxsDraft } from "@/shared/api/draftDispatch";
-import LlmStatusBadge from "@/shared/components/LlmStatusBadge";
-import { getCreatorId } from "@/shared/lib/creatorId";
-import { biographyToProse } from "@/features/writer/lib/storyToAxs";
 
 const tools = [
   { label: "标题", prefix: "## ", suffix: "", icon: "H" },
@@ -44,11 +39,6 @@ export default function StoryEditPage() {
   const [content, setContent] = useState("");
   const [saved, setSaved] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
-  const [axsOpen, setAxsOpen] = useState(false);
-  const [axsDraft, setAxsDraft] = useState("");
-  const [axsBusy, setAxsBusy] = useState(false);
-  const [axsRun, setAxsRun] = useState<{ source?: string; degradedFrom?: string }>({});
-  const [axsError, setAxsError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const outline = useMemo(() => extractOutline(content), [content]);
@@ -118,31 +108,6 @@ export default function StoryEditPage() {
     setOutlineOpen(false);
   };
 
-  const convertToAxs = async () => {
-    if (!content.trim()) return;
-    setAxsBusy(true);
-    setAxsError(null);
-    try {
-      const res = await requestAxsDraft({
-        prose: biographyToProse(content),
-        title: title || story?.title || "未命名",
-        roleNames: character?.name ? [character.name] : [],
-        defaultSpeaker: character?.name || "旁白",
-        authorId: getCreatorId(),
-      });
-      setAxsRun({ source: res.source, degradedFrom: res.degradedFrom });
-      setAxsDraft(res.axs);
-      setAxsOpen(true);
-    } catch {
-      setAxsError("转换失败，请稍后重试");
-    } finally {
-      setAxsBusy(false);
-    }
-  };
-
-  const copyAxs = async () =>
-    setAxsError((await copyText(axsDraft)) === "copied" ? null : "复制到剪贴板失败，请在下方手动选中全文再复制");
-
   if (isLoading) {
     return (
       <Shell>
@@ -182,15 +147,6 @@ export default function StoryEditPage() {
             {saved && (
               <span className="text-xs text-emerald-500">✓ 已保存</span>
             )}
-            <LlmStatusBadge lastSource={axsRun.source} degradedFrom={axsRun.degradedFrom} />
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={convertToAxs}
-              loading={axsBusy}
-            >
-              转为 AXS
-            </Button>
             <Button
               size="sm"
               onClick={autoSave}
@@ -381,37 +337,6 @@ export default function StoryEditPage() {
         </div>
       </div>
 
-      {axsError && (
-        <p className="mb-4 text-sm text-red-600">{axsError}</p>
-      )}
-
-      {axsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-surface shadow-xl">
-            <div className="flex items-center justify-between border-b border-border px-5 py-3">
-              <h2 className="text-sm font-semibold text-ink">AXS 剧本草稿</h2>
-              <button
-                type="button"
-                onClick={() => setAxsOpen(false)}
-                className="text-ink-muted hover:text-ink-muted"
-              >
-                ✕
-              </button>
-            </div>
-            <pre className="max-h-[50vh] overflow-auto p-5 text-xs leading-relaxed text-ink font-mono whitespace-pre-wrap">
-              {axsDraft}
-            </pre>
-            <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-              <Button size="sm" variant="secondary" onClick={copyAxs}>
-                复制到剪贴板
-              </Button>
-              <Button size="sm" onClick={() => setAxsOpen(false)}>
-                关闭
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
       </div>
     </Shell>
   );

@@ -16,7 +16,7 @@ function StudioLayoutInner() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { pathname } = useLocation();
   const { sidebarRail } = useStudioChrome();
-  const isImmersiveWorkspace = /\/studio\/projects\/(?!new$)[^/]+$/.test(pathname);
+  const isImmersiveWorkspace = /\/studio\/(?:projects\/(?!new$)[^/]+|worlds\/[^/]+\/maps\/[^/]+)$/.test(pathname);
 
   return (
     <div

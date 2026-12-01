@@ -49,7 +49,10 @@ export function bundleToCompilerInput(
     id: b.meta.id,
     title: b.meta.title,
     worldSetting: b.meta.worldSetting,
-    playMeta: {},
+    playMeta: {
+      ...(b.relations ? { relations: b.relations } : {}),
+      ...(b.world ? { world: b.world } : {}),
+    },
     nodes: b.nodes.map((n) => ({
       id: n.id,
       stageId: n.stageId,

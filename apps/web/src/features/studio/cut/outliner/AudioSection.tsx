@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, Music2, Play, Plus, Trash2 } from "lucide-react";
+import {
+  Bell,
+  ChevronDown,
+  ChevronRight,
+  Music2,
+  Play,
+  Plus,
+  Trash2,
+} from "lucide-react";
 
 import { getImageUrl } from "@/shared/lib/imageUrl";
 import {
   MIX_BUSES,
+  layerVolume,
   loadPlayerSettings,
   savePlayerSettings,
   type PlayerSettings,
@@ -21,8 +30,10 @@ import {
   AUDIO_ONE_SHOTS,
   ambienceTrack,
   audioGroupTrack,
+  audioLayerKey,
   type AudioGroup,
 } from "@/shared/storage/audioCatalog";
+import AudioLayerMixer from "./AudioLayerMixer";
 import OutlinerSection from "./OutlinerSection";
 
 interface PreviewVoice {
@@ -49,6 +60,7 @@ export default function AudioSection({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [custom, setCustom] = useState<CustomAudioAsset[]>(() => loadCustomAudio());
   const [mix, setMix] = useState<PlayerSettings>(() => loadPlayerSettings(projectId));
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   useEffect(() => () => previewRef.current.forEach((voice) => voice.audio.pause()), []);
@@ -95,12 +107,14 @@ export default function AudioSection({
       if (!url) return [];
       const audio = new Audio(url);
       audio.loop = true;
+      const key = audioLayerKey(group, layer);
       const apply = (settings: PlayerSettings) => {
         audio.volume = Math.max(
           0,
           Math.min(
             1,
             layer.volume *
+              layerVolume(settings, key) *
               (layer.bus === "music" ? settings.bgmVolume : settings.ambienceVolume),
           ),
         );
@@ -166,38 +180,57 @@ export default function AudioSection({
         </div>
       </div>
 
-      {AUDIO_GROUPS.map((group) => (
-        <div
-          key={group.id}
-          className="group flex items-center gap-1 rounded px-1.5 py-1 hover:bg-surface-raised"
-        >
-          <button
-            type="button"
-            onClick={() => onInsertAudio("bgm", audioGroupTrack(group))}
-            className="min-w-0 flex-1 text-left"
-            title={`插入 BGM 组「${group.name}」`}
-          >
-            <span className="flex items-center gap-1.5 text-2xs text-ink-muted group-hover:text-ink">
-              <span className="truncate">{group.name}</span>
-              <span className="shrink-0 rounded bg-brand/10 px-1 text-3xs text-brand">
-                组合 · {group.layers.length} 层
-              </span>
-            </span>
-            <span className="block truncate text-3xs text-ink-faint">
-              {group.description}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => previewGroup(group)}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-faint hover:bg-border/40 hover:text-ink"
-            aria-label={`试听 ${group.name}`}
-            title="试听"
-          >
-            <Play className="h-3 w-3" fill="currentColor" />
-          </button>
-        </div>
-      ))}
+      {AUDIO_GROUPS.map((group) => {
+        const expanded = expandedGroup === group.id;
+        return (
+          <div key={group.id}>
+            <div className="group flex items-center gap-1 rounded px-1.5 py-1 hover:bg-surface-raised">
+              <button
+                type="button"
+                onClick={() => setExpandedGroup(expanded ? null : group.id)}
+                className="flex h-6 w-5 shrink-0 items-center justify-center rounded text-ink-faint hover:bg-border/40 hover:text-ink"
+                aria-label={`${expanded ? "收起" : "展开"} ${group.name} 层`}
+                aria-expanded={expanded}
+                title={expanded ? "收起逐层音量" : "展开逐层音量"}
+              >
+                {expanded ? (
+                  <ChevronDown className="h-3 w-3" />
+                ) : (
+                  <ChevronRight className="h-3 w-3" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => onInsertAudio("bgm", audioGroupTrack(group))}
+                className="min-w-0 flex-1 text-left"
+                title={`插入 BGM 组「${group.name}」`}
+              >
+                <span className="flex items-center gap-1.5 text-2xs text-ink-muted group-hover:text-ink">
+                  <span className="truncate">{group.name}</span>
+                  <span className="shrink-0 rounded bg-brand/10 px-1 text-3xs text-brand">
+                    组合 · {group.layers.length} 层
+                  </span>
+                </span>
+                <span className="block truncate text-3xs text-ink-faint">
+                  {group.description}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => previewGroup(group)}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-faint hover:bg-border/40 hover:text-ink"
+                aria-label={`试听 ${group.name}`}
+                title="试听"
+              >
+                <Play className="h-3 w-3" fill="currentColor" />
+              </button>
+            </div>
+            {expanded && (
+              <AudioLayerMixer group={group} mix={mix} onChange={applyMix} />
+            )}
+          </div>
+        );
+      })}
       {custom.length > 0 && (
         <p className="px-1 pt-2 pb-1 text-3xs font-medium uppercase tracking-wider text-ink-faint">
           我的音频

@@ -17,6 +17,7 @@ export default function WriterWorkspace({ editor }: { editor: ProjectEditor }) {
     writerScrollLine,
     setWriterScrollLine,
     openBeatInFlow,
+    relations,
   } = editor;
 
   return (
@@ -38,6 +39,7 @@ export default function WriterWorkspace({ editor }: { editor: ProjectEditor }) {
   scrollToLine={writerScrollLine}
   onBeatSelect={(beat) => setWriterScrollLine(beat.line)}
   onOpenInFlow={openBeatInFlow}
+  relationDimensions={relations?.dimensions.map((dimension) => dimension.id)}
 />
 </Suspense>
 </div>

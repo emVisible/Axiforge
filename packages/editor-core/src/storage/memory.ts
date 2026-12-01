@@ -1,13 +1,10 @@
 /**
  * MemoryStorageProvider —— 契约的内存实现。
- *
- * 双职责：① 契约测试的基准实现（确定性、无 I/O）② 桌面端离线 mock 的雏形。
- * 语义裁决（文档化于本文件，实现必须与之一致）：
- * - createProject 引导默认舞台「主场景」+ 开始/结束两节点 + 一条边（对齐现行 HTTP 后端语义）
- * - saveNarrative 原子覆写 nodes/edges/axsSource（I4）
- * - saveCharacter 为 upsert（按 id 覆盖或追加）
+ * 双职责：契约测试的基准实现（确定性、无 I/O）；桌面端离线 mock 的雏形。
+ * 语义裁决：createProject 引导默认舞台与节点；saveNarrative 原子覆写；saveCharacter upsert。
  */
 
+import type { ManuscriptDocument, RelationsMeta, WorldDocument } from "@axiforge/core";
 import { createDraft } from "../document";
 import type { Draft } from "../types";
 import {
@@ -48,6 +45,8 @@ import { emptyProjectMetadata, err, ok } from "./types";
 import { MemoryPools } from "./memoryPools";
 import { MemoryLinks } from "./memoryLinks";
 import { MemoryStories } from "./memoryStories";
+import { MemoryProjectDocuments } from "./memoryDocuments";
+import { MemoryWorldLibrary } from "./memoryWorlds";
 import { bootstrapScenesAndNodes } from "./memorySeed";
 
 interface ProjectRow {
@@ -58,6 +57,9 @@ interface ProjectRow {
   scenes: StoredScene[];
   roles: StoredRole[];
   assetRefs: StoredAssetRef[];
+  relations: RelationsMeta | null;
+  world: WorldDocument | null;
+  manuscript: ManuscriptDocument | null;
 }
 
 const nowIso = () => new Date().toISOString();
@@ -70,12 +72,17 @@ export class MemoryStorageProvider implements StorageProvider {
   );
 
   private readonly stories = new MemoryStories((prefix) => this.nextId(prefix));
-
   /** 挂接域同样注入自身能力：行的所有权留在本类，跨模块只传读写能力 */
   private readonly links = new MemoryLinks(
     (id) => this.projects.get(id),
     (prefix) => this.nextId(prefix),
   );
+
+  private readonly documents = new MemoryProjectDocuments(
+    (id) => this.projects.get(id),
+    nowIso,
+  );
+  readonly worldLibrary = new MemoryWorldLibrary(nowIso, (id) => this.projects.has(id));
 
   private projects = new Map<string, ProjectRow>();
   private characters = new Map<string, StoredCharacter>();
@@ -113,6 +120,9 @@ export class MemoryStorageProvider implements StorageProvider {
       scenes,
       roles: [],
       assetRefs: [],
+      relations: null,
+      world: null,
+      manuscript: null,
     });
     return ok(meta);
   }
@@ -124,9 +134,8 @@ export class MemoryStorageProvider implements StorageProvider {
   }
 
   async deleteProject(id: string): Promise<StorageResult<void>> {
-    if (!this.projects.delete(id)) {
-      return err({ code: "not_found", entity: "project", id });
-    }
+    if (!this.projects.delete(id)) return err({ code: "not_found", entity: "project", id });
+    await this.worldLibrary.unbindProject(id);
     return ok(undefined);
   }
 
@@ -153,36 +162,20 @@ export class MemoryStorageProvider implements StorageProvider {
     return ok(undefined);
   }
 
-  async saveNarrative(
+  saveNarrative(
     id: string,
     payload: NarrativePayload,
   ): Promise<StorageResult<void>> {
-    const row = this.projects.get(id);
-    if (!row) return err({ code: "not_found", entity: "project", id });
-    // 重复 node id 必须显式失败，不能让 Map 静默吃掉——2026-10-01 复审。
-    // 原形状 `new Map(payload.nodes.map(n => [n.id, n]))` 对重复 id 返回 ok:true，
-    // 而读回来只剩**最后一个**（实测送 2 个 id="dup" 的节点 ⇒ 读回 1 个、且是后者）。
-    // SQLite 那一侧因为 `project_nodes.id` 是主键而报错并整体回滚
-    // （实测 `io「saveNarrative 事务失败已回滚」`、读回仍是原来的 2 个），
-    // 于是同一个契约方法在两个本地后端给出相反的语义：桌面测试宿主悄悄丢节点，真桌面报 io。
-    // 这里选对齐 SQLite（而不是改 schema 容忍重复）：铁律 8 要求显式失败语义，
-    // 而"后写的顶掉先写的"正是今天在 AXS 侧刚修掉的那一类静默丢失。
-    const seenIds = new Set<string>();
-    for (const n of payload.nodes) {
-      if (seenIds.has(n.id)) {
-        return err({
-          code: "io",
-          detail: `saveNarrative 拒绝重复的 node id：${n.id}（两个后端必须同一语义）`,
-        });
-      }
-      seenIds.add(n.id);
-    }
-    row.nodes = new Map(payload.nodes.map((n) => [n.id, n]));
-    row.edges = [...payload.edges];
-    row.axsSource = payload.axsSource;
-    row.meta = { ...row.meta, updatedAt: nowIso() };
-    return ok(undefined);
+    return this.documents.saveNarrative(id, payload);
   }
+
+  saveRelations(id: string, relations: RelationsMeta | null) {
+    return this.documents.saveRelations(id, relations);
+  }
+  saveWorld(id: string, world: WorldDocument | null): Promise<StorageResult<void>> {
+    return this.documents.saveWorld(id, world);
+  }
+  saveManuscript(id: string, manuscript: ManuscriptDocument | null) { return this.documents.saveManuscript(id, manuscript); }
 
   // ---------- 挂接域（舞台 / 角色 / 道具引用）：实现体在 memoryLinks.ts ----------
 
@@ -365,6 +358,9 @@ export class MemoryStorageProvider implements StorageProvider {
       scenes: row.scenes,
       roles: row.roles,
       assetRefs: row.assetRefs,
+      relations: row.relations,
+      world: row.world,
+      manuscript: row.manuscript,
     };
   }
 
@@ -391,6 +387,9 @@ export class MemoryStorageProvider implements StorageProvider {
       scenes: [...draft.scenes],
       roles: [...draft.roles],
       assetRefs: [],
+      relations: null,
+      world: null,
+      manuscript: null,
     });
   }
 }

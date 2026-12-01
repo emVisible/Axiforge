@@ -1,7 +1,9 @@
 import {
   remapCharacterIds,
   remapInstructionAssets,
+  remapManuscriptSceneRefs,
   remapNodeIds,
+  remapWorldSceneRefs,
   unpackAxsp,
 } from "@axiforge/editor-core";
 import type {
@@ -136,6 +138,8 @@ export async function importProjectFromAxsp(
   };
   const metaSaved = await provider.updateProjectMeta(newId, metaPatch);
   if (!metaSaved.ok) return rollback(metaSaved);
+  const relationsSaved = await provider.saveRelations(newId, remapped.relations ?? null);
+  if (!relationsSaved.ok) return rollback(relationsSaved);
 
   // createProject 自带的 bootstrap 主场景要先删掉，否则导入后多一个没用的空舞台
   const fresh = await provider.loadProject(newId);
@@ -162,6 +166,19 @@ export async function importProjectFromAxsp(
   const nodes = remapped.nodes.map((n) =>
     n.stageId && sceneMap[n.stageId] ? { ...n, stageId: sceneMap[n.stageId] } : n,
   );
+  if (remapped.world) {
+    const mappedWorld = remapWorldSceneRefs(remapped, sceneMap);
+    const worldSaved = await provider.saveWorld(newId, mappedWorld.world ?? null);
+    if (!worldSaved.ok) return rollback(worldSaved);
+  }
+  if (remapped.manuscript) {
+    const mappedManuscript = remapManuscriptSceneRefs(remapped, sceneMap);
+    const manuscriptSaved = await provider.saveManuscript(
+      newId,
+      mappedManuscript.manuscript ?? null,
+    );
+    if (!manuscriptSaved.ok) return rollback(manuscriptSaved);
+  }
 
   const saved = await provider.saveNarrative(newId, {
     axsSource: remapped.axsSource,

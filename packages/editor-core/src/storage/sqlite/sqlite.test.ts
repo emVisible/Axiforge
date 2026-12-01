@@ -5,6 +5,10 @@ import { SqliteStorageProvider } from "./sqliteProvider";
 import { runStorageContractSuite } from "../contract";
 import { runStoragePoolContractSuite } from "../contractPools";
 import { runStorageAuthoringContractSuite } from "../contractAuthoring";
+import { runStorageManuscriptContractSuite } from "../contractManuscript";
+import { runStorageRelationsContractSuite } from "../contractRelations";
+import { runStorageWorldContractSuite } from "../contractWorld";
+import { runStorageWorldLibraryContractSuite } from "../contractWorldLibrary";
 
 describe("SqliteStorageProvider 初始化", () => {
   it("角色官方目录身份可读写，普通角色默认没有官方来源", async () => {
@@ -64,6 +68,38 @@ describe("SqliteStorageProvider 初始化", () => {
     await p.init();
     const created = await p.createProject({ title: "迁移后工程" });
     expect(created.ok).toBe(true);
+  });
+
+  it("世界库读取坏 JSON / 行 id 不一致 → corrupted", async () => {
+    const backend = await SqlJsBackend.create();
+    const p = new SqliteStorageProvider(backend);
+    await p.init();
+    const now = "2026-11-28T00:00:00.000Z";
+    const doc = {
+      version: 2,
+      id: "world:other",
+      title: "世界",
+      logline: "",
+      access: "private",
+      canon: { status: "draft", era: null },
+      entities: [],
+      maps: [],
+      stories: [],
+    };
+    await backend.execute(
+      `INSERT INTO worlds (id, title, logline, access, canon_status, entity_count,
+        map_count, story_count, document_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ["world:row", "世界", "", "private", "draft", 0, 0, 0, JSON.stringify(doc), now, now],
+    );
+    const mismatch = await p.worldLibrary.load("world:row");
+    expect(mismatch.ok).toBe(false);
+    if (!mismatch.ok) expect(mismatch.error.code).toBe("corrupted");
+
+    await backend.execute(`UPDATE worlds SET document_json = '{' WHERE id = ?`, ["world:row"]);
+    const broken = await p.worldLibrary.load("world:row");
+    expect(broken.ok).toBe(false);
+    if (!broken.ok) expect(broken.error.code).toBe("corrupted");
   });
 
   it("saveNarrative 事务回滚后数据保持原状（I4）", async () => {
@@ -149,7 +185,7 @@ describe("SqliteStorageProvider 初始化", () => {
     );
     for (const t of [
       "asset_items", "asset_scenes", "save_slots", "achievements", "player_achievements",
-      "project_asset_refs",
+      "project_asset_refs", "worlds", "world_bindings",
     ]) {
       expect(tables.some((r) => r.name === t)).toBe(true);
     }
@@ -201,6 +237,10 @@ const makeSqlite = async () => {
 runStorageContractSuite("SQLite(sql.js)", makeSqlite);
 runStoragePoolContractSuite("SQLite(sql.js)", makeSqlite);
 runStorageAuthoringContractSuite("SQLite(sql.js)", makeSqlite);
+runStorageRelationsContractSuite("SQLite(sql.js)", makeSqlite);
+runStorageWorldContractSuite("SQLite(sql.js)", makeSqlite);
+runStorageWorldLibraryContractSuite("SQLite(sql.js)", makeSqlite);
+runStorageManuscriptContractSuite("SQLite(sql.js)", makeSqlite);
 
 import type { SqlBackend } from "./backend";
 

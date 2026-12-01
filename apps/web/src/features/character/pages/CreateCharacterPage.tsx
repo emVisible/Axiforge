@@ -15,9 +15,6 @@ import { draftManager, CREATE_DRAFT_ID } from "@/shared/lib/draftManager";
 import DraftRestoreDialog from "@/shared/components/ui/DraftRestoreDialog";
 import { routes } from "@/shared/lib/routes";
 import { getCreatorId } from "@/shared/lib/creatorId";
-import { aiApi } from "@/shared/api/ai";
-import LlmStatusBadge from "@/shared/components/LlmStatusBadge";
-import { isLocalOnlyDeployment } from "@/shared/lib/deployment";
 
 export default function CreateCharacterPage() {
   const navigate = useNavigate();
@@ -30,8 +27,6 @@ export default function CreateCharacterPage() {
     message: string;
     type: "success" | "error";
   } | null>(null);
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiSource, setAiSource] = useState<string | undefined>();
   const [showDraftDialog, setShowDraftDialog] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -74,47 +69,6 @@ export default function CreateCharacterPage() {
 
   if (!draft || !ready) return null;
 
-  const handleAiSuggest = async () => {
-    /*
-     * 建档建议依赖服务端的模型通路（`/editor/ai/suggest-character` + Python provider 链）。
-     * 本地这条还不存在：`packages/axs/prompts/` 目前只有一份 `prose-to-axs.json`，
-     * 没有建档提示词，所以这不是"接一下线"就能本地化的，是要新做一项能力（ADR-029 未决项）。
-     * 放在名称校验之前：桌面版根本没有这个能力，先让用户填一个不会送去任何地方的名字才是误导。
-     */
-    if (isLocalOnlyDeployment()) {
-      showToast("桌面版还没有本地建档建议通路（缺一份建档提示词），此项仍依赖服务端模型", "error");
-      return;
-    }
-    if (!draft.anchor?.name?.trim()) {
-      showToast("请先填写角色名称", "error");
-      return;
-    }
-    setAiBusy(true);
-    try {
-      const res = await aiApi.suggestCharacter({
-        name: draft.anchor.name,
-        essence: draft.anchor.essence || "",
-        tags: draft.anchor.tags || [],
-        author_id: getCreatorId(),
-      });
-      setAiSource(res.source);
-      setDraft({
-        ...draft,
-        anchor: { ...draft.anchor, ...res.layers.anchor },
-        contour: { ...draft.contour, ...res.layers.contour },
-        demeanor: { ...draft.demeanor, ...res.layers.demeanor },
-        psyche: { ...draft.psyche, ...res.layers.psyche },
-        trace: { ...draft.trace, ...res.layers.trace },
-        bond: { ...draft.bond, ...res.layers.bond },
-      });
-      showToast(`AI 建议已填入（${res.source}）`);
-    } catch {
-      showToast("AI 建议生成失败", "error");
-    } finally {
-      setAiBusy(false);
-    }
-  };
-
   const handleSave = async () => {
     if (!draft?.anchor?.essence?.trim()) {
       showToast("请至少填写锚点中的「概括」", "error");
@@ -156,14 +110,6 @@ export default function CreateCharacterPage() {
       <PageHeader
         title="创建角色"
         description="由表及里，逐层刻画一个立体的角色"
-        action={
-          <div className="flex items-center gap-2">
-            <LlmStatusBadge lastSource={aiSource} />
-            <Button variant="secondary" size="sm" loading={aiBusy} onClick={handleAiSuggest}>
-              AI 填充六层建议
-            </Button>
-          </div>
-        }
       />
 
       <Card className="mb-6">

@@ -8,6 +8,8 @@
  * 工程束仍在这里的 `loadProject` 一处装配，两段读路径不各自成形。
  */
 
+import type { ManuscriptDocument, RelationsMeta, WorldDocument } from "@axiforge/core";
+import { normalizeManuscript, normalizeRelationsMeta, normalizeWorldDocument } from "@axiforge/core";
 import type {
   AssetRefInput,
   CreateProjectInput,
@@ -22,7 +24,7 @@ import type {
 } from "../types";
 import { emptyProjectMetadata, err, ok } from "../types";
 import type { SqlBackend, SqlStmt } from "./backend";
-import { asBool, nowIso, parseJson, uuid } from "./rows";
+import { asBool, nowIso, parseJson, projectExists, uuid } from "./rows";
 import { SqliteProjectLinkStore } from "./sqliteProjectLinks";
 
 interface ProjectRow {
@@ -39,6 +41,9 @@ interface ProjectRow {
   is_meta?: number | boolean | null;
   world_setting?: string | null;
   rules?: string | null;
+  relations_json?: string | null;
+  world_json?: string | null;
+  manuscript_json?: string | null;
 }
 
 /** projects 行 → ProjectMeta：JSON 列逐字段解码，缺列按「本地库尚未迁移」如实归零 */
@@ -62,7 +67,32 @@ function toProjectMeta(r: ProjectRow): StorageResult<ProjectMeta> {
 }
 
 const PROJECT_COLS = `id, title, updated_at, is_public, description, cover_image,
-  theme_tags, mechanism, genre, is_meta, world_setting, rules`;
+  theme_tags, mechanism, genre, is_meta, world_setting, rules, relations_json,
+  world_json, manuscript_json`;
+
+function toRelations(raw: string | null | undefined, id: string): StorageResult<RelationsMeta | null> {
+  if (!raw) return ok(null);
+  const parsed = parseJson<unknown>(raw, "project.relations_json", id, null);
+  if (!parsed.ok) return parsed;
+  return ok(normalizeRelationsMeta(parsed.data).relations);
+}
+
+function toWorld(raw: string | null | undefined, id: string): StorageResult<WorldDocument | null> {
+  if (!raw) return ok(null);
+  const parsed = parseJson<unknown>(raw, "project.world_json", id, null);
+  if (!parsed.ok) return parsed;
+  return ok(normalizeWorldDocument(parsed.data).document);
+}
+
+function toManuscript(
+  raw: string | null | undefined,
+  id: string,
+): StorageResult<ManuscriptDocument | null> {
+  if (!raw) return ok(null);
+  const parsed = parseJson<unknown>(raw, "project.manuscript_json", id, null);
+  if (!parsed.ok) return parsed;
+  return ok(normalizeManuscript(parsed.data).document);
+}
 
 export class SqliteProjectStore {
   /** 挂在工程正文上的三种引用；同一个 backend，在 `loadProject` 处合并成一份工程束 */
@@ -147,6 +177,12 @@ export class SqliteProjectStore {
       const row = rows[0]!;
       const meta = toProjectMeta(row);
       if (!meta.ok) return meta;
+      const relations = toRelations(row.relations_json, id);
+      if (!relations.ok) return relations;
+      const world = toWorld(row.world_json, id);
+      if (!world.ok) return world;
+      const manuscript = toManuscript(row.manuscript_json, id);
+      if (!manuscript.ok) return manuscript;
 
       const nodeRows = await this.backend.select<{
         id: string; stage_id: string | null; editor_data: string;
@@ -191,6 +227,9 @@ export class SqliteProjectStore {
         nodes,
         edges,
         ...links.data,
+        relations: relations.data,
+        world: world.data,
+        manuscript: manuscript.data,
       });
     } catch (cause) {
       return err({ code: "io", detail: "loadProject 查询失败", cause });
@@ -199,15 +238,16 @@ export class SqliteProjectStore {
 
   async deleteProject(id: string): Promise<StorageResult<void>> {
     try {
-      const r = await this.backend.execute(`DELETE FROM projects WHERE id = ?`, [id]);
-      return r.rowsAffected > 0
-        ? ok(undefined)
-        : err({ code: "not_found", entity: "project", id });
+      if (!(await projectExists(this.backend, id))) return err({ code: "not_found", entity: "project", id });
+      await this.backend.transactional([
+        { sql: `DELETE FROM projects WHERE id = ?`, params: [id] },
+        { sql: `DELETE FROM world_bindings WHERE project_id = ?`, params: [id] },
+      ]);
+      return ok(undefined);
     } catch (cause) {
       return err({ code: "io", detail: "deleteProject 失败", cause });
     }
   }
-
   async updateProjectMeta(
     id: string,
     patch: ProjectMetaPatch,
@@ -272,6 +312,54 @@ export class SqliteProjectStore {
       return ok(undefined);
     } catch (cause) {
       return err({ code: "io", detail: "saveNarrative 事务失败已回滚", cause });
+    }
+  }
+
+  async saveRelations(
+    id: string,
+    relations: RelationsMeta | null,
+  ): Promise<StorageResult<void>> {
+    try {
+      const r = await this.backend.execute(
+        `UPDATE projects SET relations_json = ?, updated_at = ? WHERE id = ?`,
+        [relations ? JSON.stringify(relations) : null, nowIso(), id],
+      );
+      return r.rowsAffected > 0
+        ? ok(undefined)
+        : err({ code: "not_found", entity: "project", id });
+    } catch (cause) {
+      return err({ code: "io", detail: "saveRelations 失败", cause });
+    }
+  }
+
+  async saveWorld(
+    id: string,
+    world: WorldDocument | null,
+  ): Promise<StorageResult<void>> {
+    try {
+      const r = await this.backend.execute(
+        `UPDATE projects SET world_json = ?, updated_at = ? WHERE id = ?`,
+        [world ? JSON.stringify(world) : null, nowIso(), id],
+      );
+      return r.rowsAffected > 0
+        ? ok(undefined)
+        : err({ code: "not_found", entity: "project", id });
+    } catch (cause) {
+      return err({ code: "io", detail: "saveWorld 失败", cause });
+    }
+  }
+
+  async saveManuscript(id: string, manuscript: ManuscriptDocument | null): Promise<StorageResult<void>> {
+    try {
+      const r = await this.backend.execute(
+        `UPDATE projects SET manuscript_json = ?, updated_at = ? WHERE id = ?`,
+        [manuscript ? JSON.stringify(manuscript) : null, nowIso(), id],
+      );
+      return r.rowsAffected > 0
+        ? ok(undefined)
+        : err({ code: "not_found", entity: "project", id });
+    } catch (cause) {
+      return err({ code: "io", detail: "saveManuscript 失败", cause });
     }
   }
 

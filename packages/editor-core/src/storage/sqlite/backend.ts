@@ -189,6 +189,28 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_asset_refs_project ON project_asset_refs(project_id);
   DELETE FROM project_asset_refs WHERE project_id NOT IN (SELECT id FROM projects);
+  CREATE TABLE IF NOT EXISTS worlds (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    logline TEXT NOT NULL DEFAULT '',
+    access TEXT NOT NULL DEFAULT 'private',
+    canon_status TEXT NOT NULL DEFAULT 'draft',
+    entity_count INTEGER NOT NULL DEFAULT 0,
+    map_count INTEGER NOT NULL DEFAULT 0,
+    story_count INTEGER NOT NULL DEFAULT 0,
+    document_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_worlds_updated ON worlds(updated_at);
+  CREATE TABLE IF NOT EXISTS world_bindings (
+    project_id TEXT PRIMARY KEY,
+    world_id TEXT NOT NULL,
+    mode TEXT NOT NULL DEFAULT 'live',
+    bound_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_world_bindings_world ON world_bindings(world_id);
   `,
 ];
 
@@ -280,6 +302,21 @@ const COLUMN_PATCHES: readonly {
     table: "projects",
     column: "rules",
     ddl: "ALTER TABLE projects ADD COLUMN rules TEXT",
+  },
+  {
+    table: "projects",
+    column: "relations_json",
+    ddl: "ALTER TABLE projects ADD COLUMN relations_json TEXT",
+  },
+  {
+    table: "projects",
+    column: "world_json",
+    ddl: "ALTER TABLE projects ADD COLUMN world_json TEXT",
+  },
+  {
+    table: "projects",
+    column: "manuscript_json",
+    ddl: "ALTER TABLE projects ADD COLUMN manuscript_json TEXT",
   },
   /**
    * project_scenes 补列（S13-2b）：「从舞台库导入」要把 location/atmosphere/scene_ref_id

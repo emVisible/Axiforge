@@ -81,7 +81,11 @@ export default function AppHeader({
               文档
             </Link>
           )}
-          {showSearch && !isLocalOnlyDeployment() && <GlobalSearch />}
+          {showSearch && !isLocalOnlyDeployment() && (
+            <div className="hidden sm:block">
+              <GlobalSearch />
+            </div>
+          )}
           {showThemeToggle && (
             <button
               type="button"

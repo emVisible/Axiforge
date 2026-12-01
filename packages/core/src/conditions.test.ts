@@ -270,6 +270,20 @@ describe("relationship 关系维度（RN 闭环 S1-T3a）", () => {
     expect(next.relationships.yansha.player.trust).toBe("high");
   });
 
+  it("add/sub 在现有数值上增减；缺省当前值按 0 起算", () => {
+    const vars = emptyVariables();
+    const first = applyEffects(vars, [
+      { type: "relationship", key: "yansha.player.trust", value: 2, operator: "add" },
+      { type: "relationship", key: "yansha.player.trust", value: 1, operator: "sub" },
+    ]);
+    expect(first.relationships.yansha.player.trust).toBe(1);
+    const next = applyEffects(first, [
+      { type: "relationship", key: "yansha.player.trust", value: 3, operator: "add" },
+    ]);
+    expect(next.relationships.yansha.player.trust).toBe(4);
+    expect(first.relationships.yansha.player.trust).toBe(1);
+  });
+
   it("evaluate 按 charA.charB.field 求值", () => {
     let vars = emptyVariables();
     vars = applyEffects(vars, [

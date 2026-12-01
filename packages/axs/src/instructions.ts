@@ -13,6 +13,7 @@ import type {
   CameraAction,
   FxKind,
   Instruction,
+  MapAction,
   TransitionKind,
 } from "@axiforge/core";
 import type { AxsDiagnostic } from "./types";
@@ -205,6 +206,24 @@ export function parseStageInstruction(
           op: "move",
           characterId: resolveRole(tokens[0] ?? "", roles),
           position: tokens[1] ?? "center",
+        },
+      };
+    }
+    case "map": {
+      const tokens = args.split(/\s+/).filter(Boolean);
+      const action = tokens[0] ?? "open";
+      if (!["open", "close", "goto", "unlock"].includes(action)) {
+        diagnostics.push({
+          line: lineNo,
+          message: `@map 的动作「${action}」不可用：open / close / goto / unlock`,
+          severity: "warning",
+        });
+      }
+      return {
+        instruction: {
+          op: "map",
+          action: action as MapAction,
+          target: tokens.slice(1).join(" ") || null,
         },
       };
     }

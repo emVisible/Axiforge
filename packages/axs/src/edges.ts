@@ -131,6 +131,9 @@ export function buildEdges(beats: AxsBeat[], diagnostics: AxsDiagnostic[]): AxsE
       continue;
     }
 
+    // 结束拍不再自动落到文件里的下一拍：否则标注了 [ending:] 的拍会被
+    // 后面紧挨着的拍接走，结局页直接变成过场。
+    if (beat.isEnding) continue;
     if (i + 1 < beats.length) {
       edges.push({ from: beat.id, to: beats[i + 1]!.id });
     }

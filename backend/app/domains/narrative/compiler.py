@@ -40,6 +40,29 @@ from pydantic import TypeAdapter
 # 用于把 narrative_data.script 里的原始 dict 解析成带判别式的 Instruction
 _instruction_list_adapter = TypeAdapter(List[Instruction])
 
+_PLAYER_ALIASES = {"player", "玩家"}
+
+
+def _canonicalize_relationship_keys(value, name_to_id: Dict[str, str]):
+    """有注册表时把 AXS 显示名键换成角色 ref；旧作品不经过这里，键原样保留。"""
+    if isinstance(value, list):
+        return [_canonicalize_relationship_keys(item, name_to_id) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if value.get("type") == "relationship" and isinstance(value.get("key"), str):
+        parts = value["key"].split(".")
+        if len(parts) >= 3:
+            def segment(part: str) -> str:
+                if part in _PLAYER_ALIASES:
+                    return "player"
+                return name_to_id.get(part, part)
+            key = ".".join([segment(parts[0]), segment(parts[1]), *parts[2:]])
+            return {**value, "key": key}
+    return {
+        key: _canonicalize_relationship_keys(item, name_to_id)
+        for key, item in value.items()
+    }
+
 
 class StoryCompiler:
     def __init__(self, db: AsyncSession):
@@ -57,6 +80,11 @@ class StoryCompiler:
 
         # --- 角色引用（名称 / 头像 / 名称→id 映射） ---
         characters, name_to_id = await self._build_characters(project)
+        play_meta = project.play_meta if isinstance(project.play_meta, dict) else {}
+        relations = play_meta.get("relations")
+        relations = relations if isinstance(relations, dict) else None
+        world = play_meta.get("world")
+        world = world if isinstance(world, dict) else None
 
         # --- 场景引用（含 asset 背景解析） ---
         scenes = await self._build_scenes(project)
@@ -102,6 +130,7 @@ class StoryCompiler:
                     scene,
                     edges_by_source.get(node_id, []),
                     name_to_id,
+                    relations is not None,
                 )
             )
 
@@ -134,6 +163,8 @@ class StoryCompiler:
             glossary=glossary,
             characterProfiles=profiles,
             codexScope=codex_scope,
+            relations=relations,
+            world=world,
         )
 
     # ------------------------------------------------------------
@@ -147,10 +178,15 @@ class StoryCompiler:
         scene: Optional[ProjectScene],
         outgoing_edges: list,
         name_to_id: Dict[str, str],
+        canonicalize_relations: bool = False,
     ) -> Beat:
         narrative = node.narrative_data or {}
+        if canonicalize_relations:
+            narrative = _canonicalize_relationship_keys(narrative, name_to_id)
 
-        script = self._build_script(narrative, outgoing_edges, name_to_id)
+        script = self._build_script(
+            narrative, outgoing_edges, name_to_id, canonicalize_relations
+        )
 
         manual_choices = narrative.get("choices") or []
         has_choice = any(getattr(i, "op", None) == "choice" for i in script)
@@ -205,7 +241,13 @@ class StoryCompiler:
         narrative: dict,
         outgoing_edges: list,
         name_to_id: Dict[str, str],
+        canonicalize_relations: bool = False,
     ) -> List[Instruction]:
+        condition = (
+            (lambda value: _canonicalize_relationship_keys(value, name_to_id))
+            if canonicalize_relations
+            else (lambda value: value)
+        )
         # 新格式：节点已带演出脚本 → 直接采用
         raw_script = narrative.get("script")
         if isinstance(raw_script, list) and raw_script:
@@ -235,7 +277,7 @@ class StoryCompiler:
                         ChoiceOption(
                             label=c.get("label", "继续"),
                             to=c.get("target_node_id"),
-                            condition=c.get("condition"),
+                            condition=condition(c.get("condition")),
                         )
                         for c in manual_choices
                     ]
@@ -248,7 +290,7 @@ class StoryCompiler:
                         ChoiceOption(
                             label=e.label or "继续",
                             to=str(e.target_node_id),
-                            condition=e.condition,
+                            condition=condition(e.condition),
                         )
                         for e in outgoing_edges
                     ]

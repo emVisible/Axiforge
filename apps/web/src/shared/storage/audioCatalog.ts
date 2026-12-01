@@ -82,6 +82,11 @@ export function audioGroupTrack(group: AudioGroup): string {
   return `group:${group.id}`;
 }
 
+/** 逐层音量覆盖的稳定键：组 + 层源文件（顺序变化不影响） */
+export function audioLayerKey(group: AudioGroup, layer: AudioLayer): string {
+  return `${group.id}#${layer.src}`;
+}
+
 /** `group:<id>` → 可混音官方组；普通路径/自定义 ref 返回 null */
 export function resolveAudioGroup(track: string | null | undefined): AudioGroup | null {
   if (!track?.startsWith("group:")) return null;

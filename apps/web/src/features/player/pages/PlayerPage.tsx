@@ -5,19 +5,12 @@ import { loadStoryOffline } from "@/shared/storage/offlineStory";
 import { useParams, Link } from "react-router";
 import {
   Anchor,
-  BookOpen,
   Circle,
-  Clock,
   FastForward,
-  GitBranch,
-  Image as ImageIcon,
   Menu,
   Pause,
   Play,
-  Save,
   ScrollText,
-  Settings,
-  Sparkles,
 } from "lucide-react";
 import {
   start as engineStart,
@@ -76,12 +69,19 @@ import CodexPanel, { TermTipPopover } from "../components/CodexPanel";
 import RouteReplayPanel from "../components/RouteReplayPanel";
 import TimelinePanel from "../components/TimelinePanel";
 import PlayerStatePanel from "../components/PlayerStatePanel";
+import PlayerRelationPanel from "../components/PlayerRelationPanel";
+import PlayerMapLayer from "../components/PlayerMapLayer";
+import AchievementToast from "../components/AchievementToast";
+import SyncNotice from "../components/SyncNotice";
+import PlayerSystemMenu from "../components/PlayerSystemMenu";
 import { usePlayerAudio } from "../hooks/usePlayerAudio";
+import { usePlayerMap } from "../hooks/usePlayerMap";
+import { buildSummary } from "../lib/summary";
 import ReaderDialogue from "../components/ReaderDialogue";
 import ReaderChoices from "../components/ReaderChoices";
 import StageView from "../components/StageView";
 import { playerTheme, playerScreenClass } from "@/shared/lib/playerTheme";
-import PlayerHudBrand from "@/shared/components/PlayerHudBrand";
+import PlayerSceneHud from "../components/PlayerSceneHud";
 import UserAccountMenu from "@/shared/components/UserAccountMenu";
 import { LoadingSpinner } from "@/shared/components/ui";
 import {
@@ -90,7 +90,6 @@ import {
   recordEnding,
   type RouteHistory,
 } from "@/shared/lib/routeHistory";
-
 
 type Overlay =
   | null
@@ -102,21 +101,9 @@ type Overlay =
   | "gallery"
   | "codex"
   | "route"
-  | "timeline";
-
-/** 从视图构造存档摘要（列表页/续玩提示用） */
-function buildSummary(v: StoryView | null): string {
-  if (!v) return "";
-  if (v.waiting === "say" && v.line?.text) {
-    const t = stripRich(v.line.text);
-    const s = v.line.speaker ? `${v.line.speaker}：${t}` : t;
-    return s.slice(0, 120);
-  }
-  if (v.waiting === "choice") return "（等待选择）";
-  if (v.waiting === "end") return "（已结束）";
-  return "";
-}
-
+  | "timeline"
+  | "relation"
+  | "map";
 // ============================================================
 // VN Player —— @axiforge/core IR 渲染器（ADR-008）
 // ============================================================
@@ -147,6 +134,7 @@ export default function PlayerPage() {
     description?: string;
   } | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const { mapPageId, syncMapDirectives, openMap } = usePlayerMap(setOverlay);
   const [galleryTab, setGalleryTab] = useState<"cg" | "music">("cg");
   const [saveSlots, setSaveSlots] = useState<SaveSlotResponse[]>([]);
   /**
@@ -250,9 +238,10 @@ export default function PlayerPage() {
       syncStageAudio(next);
       playOneShotsFromDirectives(v);
       setView(v);
+      syncMapDirectives(v.directives);
       if (projectId) showAchievementUnlocks(v, projectId);
     },
-    [syncStageAudio, playOneShotsFromDirectives, trackUnlocks, projectId, showAchievementUnlocks],
+    [syncStageAudio, playOneShotsFromDirectives, trackUnlocks, projectId, showAchievementUnlocks, syncMapDirectives],
   );
 
   const codexSyncRef = useRef<string>("{}");
@@ -534,10 +523,15 @@ export default function PlayerPage() {
   const openOverlay = useCallback(
     async (next: Overlay) => {
       if (next === "save" || next === "load") await refreshSaveSlots();
+      if (next === "map") {
+        openMap();
+        setShowStatePanel(false);
+        return;
+      }
       setOverlay(next);
       setShowStatePanel(false);
     },
-    [refreshSaveSlots],
+    [refreshSaveSlots, openMap],
   );
 
   const manualSave = useCallback(
@@ -616,6 +610,12 @@ export default function PlayerPage() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if ((e.key === "m" || e.key === "M") && pkg?.world) {
+        e.preventDefault();
+        if (overlay === "map") setOverlay(null);
+        else openMap();
+        return;
+      }
       if (overlay) {
         if (e.key === "Escape") setOverlay(null);
         return;
@@ -651,7 +651,7 @@ export default function PlayerPage() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [overlay, showStatePanel, onAdvanceClick, view, doChoose, toggleFullscreen, openOverlay]);
+  }, [overlay, showStatePanel, onAdvanceClick, view, doChoose, toggleFullscreen, openOverlay, openMap, pkg]);
 
   const charById = useMemo(() => {
     const map: Record<
@@ -947,12 +947,10 @@ export default function PlayerPage() {
         <div
           className={`flex items-center justify-between px-6 py-4 transition-opacity duration-300 ${showHud ? "opacity-100" : "opacity-0"}`}
         >
-          <PlayerHudBrand
-            subtitle={
-              currentScene?.title
-                ? `${currentScene.title}${currentScene.atmosphere ? ` · ${currentScene.atmosphere}` : ""}`
-                : pkg?.title
-            }
+          <PlayerSceneHud
+            pkg={pkg}
+            currentBeat={currentBeat}
+            mapState={rtState?.map}
           />
           <div className="flex items-center gap-4">
             <div onClick={(e) => e.stopPropagation()}>
@@ -1081,42 +1079,10 @@ export default function PlayerPage() {
 
       {/* 系统菜单 */}
       {overlay === "menu" && (
-        <div
-          className="absolute inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/80 backdrop-blur-sm"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="grid w-full max-w-sm grid-cols-2 gap-3 p-8">
-            {(
-              [
-                ["load", "读档", Save],
-                ["save", "存档", Save],
-                ["settings", "设置", Settings],
-                ["backlog", "回顾", ScrollText],
-                ["gallery", "鉴赏", ImageIcon],
-                ["codex", "档案", BookOpen],
-                ["route", "回想", GitBranch],
-                ["timeline", "时间线", Clock],
-              ] as const
-            ).map(([key, label, Icon]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => openOverlay(key)}
-                className="flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] py-5 text-sm text-white/60 hover:bg-white/[0.06] hover:text-white/80"
-              >
-                <Icon className="h-5 w-5" strokeWidth={1.5} />
-                {label}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setOverlay(null)}
-              className="col-span-2 rounded-xl py-2 text-xs text-white/25 hover:text-white/50"
-            >
-              关闭 (Esc)
-            </button>
-          </div>
-        </div>
+        <PlayerSystemMenu
+          onOpen={(next) => void openOverlay(next)}
+          onClose={() => setOverlay(null)}
+        />
       )}
 
       {overlay === "settings" && (
@@ -1165,6 +1131,24 @@ export default function PlayerPage() {
           onClose={() => setOverlay(null)}
         />
       )}
+
+      {overlay === "relation" && pkg && (
+        <PlayerRelationPanel
+          relations={pkg.relations ?? null}
+          characters={pkg.characters}
+          relationships={rtState?.vars.relationships ?? {}}
+          events={rtState?.relationEvents ?? []}
+          onClose={() => setOverlay(null)}
+        />
+      )}
+
+      <PlayerMapLayer
+        open={overlay === "map"}
+        pkg={pkg}
+        rtState={rtState}
+        focusPageId={mapPageId}
+        onClose={() => setOverlay(null)}
+      />
 
       {overlay === "route" && (
         <RouteReplayPanel
@@ -1223,24 +1207,12 @@ export default function PlayerPage() {
       )}
 
       {achievementToast && (
-        <div className="pointer-events-none fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 animate-fade-in">
-          <div className="flex items-center gap-3 rounded-2xl border border-amber-400/30 bg-black/80 px-5 py-3 shadow-lg backdrop-blur-md">
-            <Sparkles className="h-5 w-5 text-amber-300" />
-            <div>
-              <p className="text-sm font-medium text-white">成就解锁</p>
-              <p className="text-xs text-white/70">{achievementToast.title}</p>
-            </div>
-          </div>
-        </div>
+        <AchievementToast
+          title={achievementToast.title}
+          description={achievementToast.description}
+        />
       )}
-      {syncNotice && (
-        <div
-          role="status"
-          className="pointer-events-none fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 animate-fade-in rounded-xl border border-red-400/40 bg-black/85 px-4 py-2 text-xs text-red-200 shadow-lg backdrop-blur-md"
-        >
-          {syncNotice}
-        </div>
-      )}
+      {syncNotice && <SyncNotice message={syncNotice} />}
     </div>
   );
 }

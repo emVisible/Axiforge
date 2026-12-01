@@ -29,23 +29,6 @@ const apiDir = join(process.cwd(), "apps/web/src/shared/api");
 // 刻意不含 http* / tauri* / index：那是单一后端的实现侧与 Provider 工厂，要求它们有本地分支是范畴错误。
 const DISPATCH_FILES = /^(.*Saves\.ts|assetPool.*\.ts|achievementDefs\.ts)$/;
 const targets = readdirSync(dir).filter((n) => DISPATCH_FILES.test(n) && !n.endsWith(".test.ts"));
-/**
- * 第二张面：`shared/api/draftDispatch.ts` 同样在做本地/云端分派（本地模型 → 规则保底 → 云端只当 fallback），
- * 但按 `<域>Saves.ts` 的命名约定它整个落在面外（2026-10-09 第四十五批量出来的）。
- * 扩面之前先量过：原判据"本地证据＝调 provider"套在它身上会把两条都误报成"没有本地分支"，
- * 所以本地证据同时承认 `await 注入的本地能力(...)` 与"退回规则保底"，而 **`remote` 被显式排除**
- * （本地窗口里出现云端调用不是证据，那是这条判据最容易被糊弄的方向）。
- */
-const EXTRA_DISPATCH = [
-  [apiDir, /^draftDispatch\.ts$/],
-].flatMap(([d, re]) => {
-  try {
-    return readdirSync(d).filter((n) => re.test(n)).map((n) => [d, n]);
-  } catch {
-    return [];
-  }
-});
-
 /** 从 openIdx 处的 `{` 找到配对闭括号的位置（跳过字符串与行注释里的花括号） */
 function blockEnd(text, openIdx) {
   let depth = 0;
@@ -143,7 +126,7 @@ function localWindow(body, checkIdx) {
 }
 
 const bodies = [];
-for (const [base, name] of targets.map((n) => [dir, n]).concat(EXTRA_DISPATCH)) {
+for (const [base, name] of targets.map((n) => [dir, n])) {
   const src = readFileSync(join(base, name), "utf8");
   for (const m of src.matchAll(/export async function (\w+)/g)) {
     const rest = src.slice(m.index + m[0].length);
@@ -166,12 +149,7 @@ for (const { file, fn, body } of bodies) {
   }
   const { form, seg } = localWindow(body, i);
   forms.set(form, (forms.get(form) ?? 0) + 1);
-  const direct =
-    /await\s+(?:\w*[Dd]eps\.provider\(\)|p\.|provider\(\))/.test(seg) ||
-    // AI 草稿那族不通过 Provider 分派，它 await 的是**注入进来的本地能力**（`draftDeps.model(...)`）
-    // 或退回规则保底（`rulesDraft(...)`）。`remote` 被显式排除：本地窗口里出现云端调用不是证据。
-    /await\s+\w*[Dd]eps\.(?!remote\b)\w+\(/.test(seg) ||
-    /\b\w*[Rr]ules(Draft|Fallback)?\(/.test(seg);
+  const direct = /await\s+(?:\w*[Dd]eps\.provider\(\)|p\.|provider\(\))/.test(seg);
   const indirect = [...dispatchNames].some((n) => new RegExp(`await\\s+${n}\\(`).test(seg));
   // 显式跳过标记（跨作品 Codex 那条是登记过的显式跳过，不是静默桩）。
   // 2026-10-01 复审：原先是 `seg.includes("skipped-offline")` —— 整个窗口的**任何位置**出现那个串就算过，
@@ -187,12 +165,8 @@ for (const { file, fn, body } of bodies) {
 }
 
 console.log(
-  `[dispatch] 扫描 ${targets.length + EXTRA_DISPATCH.length} 个分派口文件（storage ${targets.length} + api ${EXTRA_DISPATCH.length}），导出 async 函数 ${total} 个`,
+  `[dispatch] 扫描 ${targets.length} 个分派口文件（storage），导出 async 函数 ${total} 个`,
 );
-if (EXTRA_DISPATCH.length === 0) {
-  console.log("[dispatch] FAIL —— 面二（shared/api/draftDispatch.ts）命中 0 个文件：它被移动或改名了，这张面正在静默消失");
-  process.exit(1);
-}
 console.log(`[dispatch] 本地分支形状分布：${[...forms].map(([k, v]) => `${k}=${v}`).join("、")}`);
 if (offenders.length) {
   for (const o of offenders) console.log(`  ✗ 没有本地分支（桌面会静默失败或偷偷发云端）：${o}`);

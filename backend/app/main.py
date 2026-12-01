@@ -16,7 +16,6 @@ from app.database import init_db
 from app.domains.assets.router import routers as assets_routers
 from app.domains.character.router import routers as character_routers
 from app.domains.narrative.router import routers as narrative_routers
-from app.domains.llm.router import router as llm_router
 from app.domains.moderation.router import moderation_router
 from app.domains.platform.admin_router import admin_router
 from app.domains.platform.router import routers as platform_routers
@@ -75,7 +74,6 @@ def create_app() -> FastAPI:
     for r in platform_routers:
         application.include_router(r)
     application.include_router(admin_router)
-    application.include_router(llm_router)
     application.include_router(moderation_router)
     application.include_router(ginkgo_router)
     application.include_router(nexus_router)

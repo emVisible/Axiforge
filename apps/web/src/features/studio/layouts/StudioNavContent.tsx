@@ -1,7 +1,10 @@
 import {
   BookOpen,
+  Boxes,
+  Globe2,
   LayoutDashboard,
   MapPin,
+  Music2,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
@@ -30,10 +33,12 @@ const OVERVIEW_ITEM: SidebarNavItem = {
 };
 
 const CREATION_ITEMS: SidebarNavItem[] = [
+  { key: "worlds", label: "世界", href: routes.worlds, icon: Globe2 },
   { key: "projects", label: "剧本", href: routes.projects, icon: ScrollText },
   { key: "items", label: "道具", href: routes.items, icon: Package },
   { key: "scenes", label: "场景", href: routes.scenes, icon: MapPin },
   { key: "characters", label: "角色", href: routes.characters.mine, icon: Users },
+  { key: "audio", label: "声音", href: routes.audio, icon: Music2 },
 ];
 
 interface StudioNavContentProps {
@@ -98,6 +103,9 @@ export default function StudioNavContent({
         ))}
       </SidebarNavGroup>
       <SidebarNavGroup label="更多">
+        <SidebarNavLink
+          item={{ key: "fragments", label: "分片", href: routes.fragmentSandbox, icon: Boxes }}
+        />
         <SidebarNavLink
           item={{ key: "docs", label: "文档", href: routes.docs, icon: BookOpen }}
         />

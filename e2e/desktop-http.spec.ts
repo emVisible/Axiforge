@@ -23,8 +23,7 @@ const DESKTOP_MARKER_INIT = () => {
 
 /**
  * 断言的是「进入这个路由、装载这条数据通路」时零云端请求。
- * **不覆盖点击之后的行为**——例如 /studio/characters/new 上的「AI 建档建议」按钮，
- * 它调 `aiApi.suggestCharacter`（CreateCharacterPage.tsx:83）在这条判据之外。
+ * **不覆盖点击之后的行为**——例如需要协作服务的数据面板，点开后才发请求。
  * 这条边界写在这里而不是留成隐含预期：路由级棘轮证明的是装载路径，不是整页无云调用。
  */
 const CLEAN_ROUTES = [
@@ -416,32 +415,6 @@ test.describe("E45 随包的用户文档在桌面读得出来（命中的那一�
   test("不存在的 slug 明说找不到，而不是演成一篇空文档", async ({ page }) => {
     await visitInDesktopMode(page, "/docs/there-is-no-such-doc?storage=memory");
     await expect(page.getByText("未找到该文档页面")).toBeVisible({ timeout: 8000 });
-  });
-});
-
-test.describe("E19 桌面态的 AI 建档建议显式缺席", () => {
-  test("点「AI 填充六层建议」不发 /api/v1，并给出一条可读原因", async ({ page }) => {
-    const hits: string[] = [];
-    page.on("request", (req) => {
-      const path = new URL(req.url()).pathname;
-      if (path.startsWith("/api/v1/")) hits.push(path);
-    });
-
-    await page.addInitScript(DESKTOP_MARKER_INIT);
-    await page.goto("/studio/characters/new?storage=memory", { waitUntil: "load" });
-
-    const button = page.getByRole("button", { name: "AI 填充六层建议" });
-    await expect(button).toBeVisible({ timeout: 8000 });
-    /*
-     * 这里刻意不先填角色名：锚点的「姓名/称谓」在模板选择那一步之后，取到它要把整条建角流程搬进用例。
-     * 之所以仍然测得到，是因为能力检查被放在名称校验**之前**（CreateCharacterPage.handleAiSuggest），
-     * 所以"闸门被拿掉"这一改动会立刻让断言红在提示语上（实测：去掉闸门后红在那条提示语的 toBeVisible 上）。
-     * 零云端请求那一半在本用例里是附带的强判据，真正的判据是提示语的在场。
-     */
-    await button.click();
-
-    await expect(page.getByText("桌面版还没有本地建档建议通路")).toBeVisible({ timeout: 8000 });
-    expect(hits, `桌面态仍请求了云端：${[...new Set(hits)].join(", ")}`).toEqual([]);
   });
 });
 
@@ -1090,41 +1063,16 @@ test.describe("E40 「发送到 Nexus」入口的两半各有一条断言", () =
   });
 });
 
-test.describe("E41 本机模型配置入口（S13-4a）在两态各是什么形状", () => {
-  /*
-   * 桌面侧的本机模型配置由 `e2e/llm-endpoint.spec.ts` 的 **E16** 覆盖（四条：徽标文案、填端点→保存→
-   * 刷新回读、清除、全程零 /api/v1）——我一开始只 grep 了本文件就断言"没人测"，被变异当场证伪。
-   * 这条补的是**没被覆盖的那一半**：浏览器态它必须是**只读徽标、没有配置按钮**。
-   * 少了这一半，「把桌面那一支整个删掉」只会让 E16 红（那是发现的另一件事），
-   * 而"浏览器态不该出现配置入口"这件事此前无人看着。
-   */
-  test("浏览器态是只读徽标、没有配置按钮；桌面态点了真能打开配置", async ({ page }) => {
-    const hits: string[] = [];
-    page.on("request", (req) => {
-      const path = new URL(req.url()).pathname;
-      if (path.startsWith("/api/v1/")) hits.push(path);
-    });
-
+test.describe("E75 AI 面已退役", () => {
+  test("浏览器与桌面的创建角色页都没有 AI 徽标或建议按钮", async ({ page }) => {
     await page.goto("/studio/characters/new", { waitUntil: "load" });
-    await expect(page.getByText(/^AI · /)).toBeVisible({ timeout: 8000 });
-    await expect(page.getByRole("button", { name: /^AI · / })).toHaveCount(0);
+    await expect(page.getByText(/^AI · /)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "AI 填充六层建议" })).toHaveCount(0);
 
-    hits.length = 0; // 浏览器那一半本来就要问健康端点
     await page.addInitScript(DESKTOP_MARKER_INIT);
     await page.goto("/studio/characters/new?storage=memory", { waitUntil: "load" });
-    const badgeButton = page.getByRole("button", { name: /^AI · / });
-    await expect(badgeButton).toBeVisible({ timeout: 8000 });
-    await badgeButton.click();
-    await expect(page.getByText("本机模型")).toBeVisible({ timeout: 8000 });
-    // 名字匹配默认是子串：「保存」会连带命中页面上的「保存角色」，必须 exact
-    await expect(page.getByRole("button", { name: "保存", exact: true })).toBeVisible({
-      timeout: 8000,
-    });
-    // 判据到"点了徽标真能打开本机模型配置"为止就够；不点关闭——这一页有两个「取消」，
-    // 用 exact 也仍然歧义，而为收尾去加一层容器定位是给判据加脆性，不是给它加信息。
-    await page.keyboard.press("Escape");
-
-    expect(hits, `桌面态这一页发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
+    await expect(page.getByText(/^AI · /)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "AI 填充六层建议" })).toHaveCount(0);
   });
 });
 
@@ -1322,25 +1270,24 @@ test.describe("E49 桌面角色详情页不给「关系」与版本/Fork，但�
  * **桌面态搜索框不在**，且用同一条侧栏上没被守卫的 `剧本` 导航项证明壳真渲染了。
  */
 test.describe("E50 桌面 studio 顶栏不给全局搜索", () => {
-  test("浏览器态有搜索框；桌面态没有，且零 /api/v1", async ({ page }) => {
-    const hits: string[] = [];
-    page.on("request", (req) => {
-      const path = new URL(req.url()).pathname;
-      if (path.startsWith("/api/v1/")) hits.push(path);
-    });
-
+  test("浏览器态有搜索框；桌面态没有，且零 /api/v1", async ({ page, context }) => {
     await page.goto("/studio/projects", { waitUntil: "load" });
     await expect(page.getByPlaceholder("全局搜索...")).toBeVisible({ timeout: 8000 });
 
-    hits.length = 0; // 浏览器态这一页本来就要拉云端列表
-
-    await page.addInitScript(DESKTOP_MARKER_INIT);
-    await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
-    // 正控：壳真渲染了（否则那个 count 0 只是页面还没出来）
-    await expect(page.getByRole("link", { name: "剧本", exact: true }).first()).toBeVisible({
-      timeout: 8000,
+    // 桌面段用独立页面：浏览器段自己的延迟刷新不能算到桌面态头上。
+    const desktop = await context.newPage();
+    const hits: string[] = [];
+    desktop.on("request", (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.startsWith("/api/v1/")) hits.push(path);
     });
-    await expect(page.getByPlaceholder("全局搜索...")).toHaveCount(0);
+    await desktop.addInitScript(DESKTOP_MARKER_INIT);
+    await desktop.goto("/studio/projects?storage=memory", { waitUntil: "load" });
+    // 正控：壳真渲染了（否则那个 count 0 只是页面还没出来）
+    await expect(
+      desktop.getByRole("link", { name: "剧本", exact: true }).first(),
+    ).toBeVisible({ timeout: 8000 });
+    await expect(desktop.getByPlaceholder("全局搜索...")).toHaveCount(0);
 
     expect(hits, `桌面态 studio 发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
   });
@@ -2575,6 +2522,24 @@ test.describe("E67 音频组合与自定义音频插入（桌面本地库）", (
     });
     expect(storedMix).toBeCloseTo(0.25, 5);
 
+    // 逐层音量：展开组合，拖动「雨声」层，覆盖值按作品持久化
+    await page.getByRole("button", { name: "展开 雨夜·轻钢琴 层" }).click();
+    const layerVolume = page.getByRole("slider", {
+      name: "雨夜·轻钢琴 雨声 层音量",
+    });
+    await expect(layerVolume).toBeVisible({ timeout: 8000 });
+    await layerVolume.fill("0.3");
+    const storedLayer = await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) =>
+        k.startsWith("axiforge:player-settings:"),
+      );
+      if (!key) return null;
+      const volumes = JSON.parse(localStorage.getItem(key) ?? "{}").layerVolumes ?? {};
+      const entry = Object.entries(volumes).find(([k]) => k.startsWith("rain-piano#"));
+      return entry ? Number(entry[1]) : null;
+    });
+    expect(storedLayer).toBeCloseTo(0.3, 5);
+
     const fileInput = page.locator('input[accept="audio/*"]');
     await fileInput.setInputFiles({
       name: "测试铃声.mp3",
@@ -2639,5 +2604,296 @@ test.describe("E68 剪辑台素材库（桌面本地库）", () => {
 
     expect(crashes, `素材库抛了未捕获异常：${crashes.join(" | ")}`).toEqual([]);
     expect(hits, `素材库发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
+  });
+});
+
+/*
+ * E69 AXS 日常语法：不写 Beat 标题、不写 `@`，用 `/背景` 等短句写完后保存，
+ * 源文本要归一成规范 AXS（隐式「开始」Beat + `@bg`），且全程零 /api/v1。
+ */
+test.describe("E69 AXS 日常语法（桌面本地库）", () => {
+  test("无 Beat + 斜杠短句 → 保存后归一为规范 AXS", async ({ page }) => {
+    const hits: string[] = [];
+    page.on("request", (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.startsWith("/api/v1/")) hits.push(path);
+    });
+    const crashes: string[] = [];
+    page.on("pageerror", (e) => crashes.push(String(e).slice(0, 160)));
+
+    await page.addInitScript(DESKTOP_MARKER_INIT);
+    await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
+    await page.getByRole("button", { name: "新建剧本" }).click();
+    await page.getByPlaceholder("剧本标题").fill("日常语法判据");
+    await page.getByRole("button", { name: "创建" }).click();
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 8000 });
+
+    await page.getByRole("tab", { name: "剧本", exact: true }).click();
+    const editor = page.getByRole("textbox", { name: "AXS 剧本编辑器" });
+    await expect(editor).toBeVisible({ timeout: 8000 });
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText(`雨打在窗上。
+/背景 门外夜雨
+/环境 雨幕
+/等待 200
+雨把港口的声音冲淡了。
+`);
+
+    const save = page.getByRole("button", { name: "保存剧本" });
+    await save.click();
+    await expect(save).toBeEnabled({ timeout: 15_000 });
+
+    await expect(editor).toContainText("# 开始", { timeout: 8000 });
+    await expect(editor).toContainText("@bg bg:echo/exterior-night");
+    await expect(editor).toContainText("@ambience audio-amb:rain");
+    await expect(editor).not.toContainText("/背景");
+
+    expect(crashes, `日常语法链路抛了未捕获异常：${crashes.join(" | ")}`).toEqual([]);
+    expect(hits, `日常语法链路发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
+  });
+});
+
+/*
+ * E70 写作面素材选择器与条件卡片：不手写 `@` / `[if:]` 也能插入成套场景与进入条件。
+ */
+test.describe("E70 写作面素材与条件卡片（桌面本地库）", () => {
+  test("成套场景 → 条件卡片 → 保存后仍是规范 AXS", async ({ page }) => {
+    const hits: string[] = [];
+    page.on("request", (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.startsWith("/api/v1/")) hits.push(path);
+    });
+    const crashes: string[] = [];
+    page.on("pageerror", (e) => crashes.push(String(e).slice(0, 160)));
+
+    await page.addInitScript(DESKTOP_MARKER_INIT);
+    await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
+    await page.getByRole("button", { name: "新建剧本" }).click();
+    await page.getByPlaceholder("剧本标题").fill("写作面判据");
+    await page.getByRole("button", { name: "创建" }).click();
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 8000 });
+
+    await page.getByRole("tab", { name: "剧本", exact: true }).click();
+    const editor = page.getByRole("textbox", { name: "AXS 剧本编辑器" });
+    await expect(editor).toBeVisible({ timeout: 8000 });
+    await editor.click();
+
+    await page.getByRole("button", { name: "素材", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "写作素材" })).toBeVisible({ timeout: 8000 });
+    await page.getByRole("button", { name: /雨夜门外/ }).click();
+    await expect(editor).toContainText("@bg bg:echo/exterior-night", { timeout: 8000 });
+    await expect(editor).toContainText("@ambience audio-amb:rain");
+    await expect(editor).toContainText("@bgm group:rain-piano loop");
+
+    // 光标在插入末尾，先回到「开始」拍再设置条件
+    await page.getByRole("button", { name: /L1 开始/ }).click();
+    await page.getByRole("button", { name: "设置条件" }).click();
+    await page.getByLabel("条件键").fill("found_key");
+    await page.getByLabel("条件值").fill("true");
+    await page.getByRole("button", { name: "应用" }).click();
+    await expect(editor).toContainText("[if: flag.found_key == true]", { timeout: 8000 });
+
+    const save = page.getByRole("button", { name: "保存剧本" });
+    await save.click();
+    await expect(save).toBeEnabled({ timeout: 15_000 });
+    await expect(editor).toContainText("# 开始");
+    await expect(editor).toContainText("[if: flag.found_key == true]");
+
+    expect(crashes, `写作面卡片抛了未捕获异常：${crashes.join(" | ")}`).toEqual([]);
+    expect(hits, `写作面卡片发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
+  });
+});
+
+/*
+ * E71 三拍零 @：标题 + 斜杠命令 + 选项即可完成一个可保存的多拍短篇。
+ */
+test.describe("E71 三拍零 @ 短篇（桌面本地库）", () => {
+  test("三拍 + 两个选项 → 保存后是规范 AXS，全程零 /api/v1", async ({ page }) => {
+    const hits: string[] = [];
+    page.on("request", (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.startsWith("/api/v1/")) hits.push(path);
+    });
+    const crashes: string[] = [];
+    page.on("pageerror", (e) => crashes.push(String(e).slice(0, 160)));
+
+    await page.addInitScript(DESKTOP_MARKER_INIT);
+    await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
+    await page.getByRole("button", { name: "新建剧本" }).click();
+    await page.getByPlaceholder("剧本标题").fill("三拍零语法");
+    await page.getByRole("button", { name: "创建" }).click();
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 8000 });
+
+    await page.getByRole("tab", { name: "剧本", exact: true }).click();
+    const editor = page.getByRole("textbox", { name: "AXS 剧本编辑器" });
+    await expect(editor).toBeVisible({ timeout: 8000 });
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText(`# 门外
+雨打在窗上。
+/背景 门外夜雨
+/选项 推门 -> 店内
+/选项 离开 -> 雨停
+
+# 店内
+/背景 店内黄昏
+/环境 雨幕
+/选项 回头 -> 门外
+
+# 雨停 [ending: 雨停]
+雨停了。
+`);
+
+    const save = page.getByRole("button", { name: "保存剧本" });
+    await save.click();
+    await expect(save).toBeEnabled({ timeout: 15_000 });
+
+    await expect(editor).toContainText("# 门外");
+    await expect(editor).toContainText("# 店内");
+    await expect(editor).toContainText("# 雨停 [ending: 雨停]");
+    await expect(editor).toContainText("@bg bg:echo/exterior-night");
+    await expect(editor).toContainText("@ambience audio-amb:rain");
+    await expect(editor).toContainText("> 推门 -> 店内");
+    await expect(editor).not.toContainText("/背景");
+
+    // 收尾验收：保存后真的能试玩，第一拍正文可见
+    await page.getByRole("link", { name: "试玩" }).first().click();
+    await expect(page).toHaveURL(/\/play\/[^/]+$/, { timeout: 15_000 });
+    await page.keyboard.press("Space");
+    await expect(page.getByText("雨打在窗上。", { exact: false }).first()).toBeVisible({
+      timeout: 15_000,
+    });
+
+    expect(crashes, `三拍零语法链路抛了未捕获异常：${crashes.join(" | ")}`).toEqual([]);
+    expect(hits, `三拍零语法链路发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
+  });
+});
+
+/*
+ * E72 大纲与查找替换：搜索拍、上下移动整拍、替换文本，目标引用不被改坏。
+ */
+test.describe("E72 大纲与查找替换（桌面本地库）", () => {
+  test("搜索拍 → 上移 → 全部替换 → 保存，目标仍指向原拍", async ({ page }) => {
+    const hits: string[] = [];
+    page.on("request", (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.startsWith("/api/v1/")) hits.push(path);
+    });
+    const crashes: string[] = [];
+    page.on("pageerror", (e) => crashes.push(String(e).slice(0, 160)));
+
+    await page.addInitScript(DESKTOP_MARKER_INIT);
+    await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
+    await page.getByRole("button", { name: "新建剧本" }).click();
+    await page.getByPlaceholder("剧本标题").fill("大纲判据");
+    await page.getByRole("button", { name: "创建" }).click();
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 8000 });
+
+    await page.getByRole("tab", { name: "剧本", exact: true }).click();
+    const editor = page.getByRole("textbox", { name: "AXS 剧本编辑器" });
+    await expect(editor).toBeVisible({ timeout: 8000 });
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText(`# 开始
+雨声。
+> 去店内 -> 店内
+
+# 店内
+风从门缝里进来。
+
+# 结局 [ending: 雨停]
+雨停了。
+`);
+    const save = page.getByRole("button", { name: "保存剧本" });
+    await save.click();
+    await expect(save).toBeEnabled({ timeout: 15_000 });
+
+    await page.getByLabel("搜索拍").fill("店内");
+    await expect(page.getByRole("button", { name: /L\d+ 店内/ })).toBeVisible({
+      timeout: 8000,
+    });
+    await page.getByRole("button", { name: /L\d+ 店内/ }).click();
+    await page.getByLabel("搜索拍").fill("");
+
+    await page.getByRole("button", { name: "上移 结局" }).click();
+    await expect(editor).toContainText(/去店内 -> 店内/);
+    const text = await editor.innerText();
+    expect(text.indexOf("# 结局")).toBeLessThan(text.indexOf("# 店内"));
+
+    await page.getByRole("button", { name: "查找", exact: true }).click();
+    await page.getByLabel("查找内容").fill("雨声");
+    await page.getByLabel("替换内容").fill("风声");
+    await page.getByRole("button", { name: "全部替换" }).click();
+    await expect(editor).toContainText("风声。");
+    await expect(editor).not.toContainText("雨声。");
+
+    await save.click();
+    await expect(save).toBeEnabled({ timeout: 15_000 });
+
+    expect(crashes, `大纲链路抛了未捕获异常：${crashes.join(" | ")}`).toEqual([]);
+    expect(hits, `大纲链路发了云端请求：${[...new Set(hits)].join(", ")}`).toEqual([]);
+  });
+});
+
+/* E73 章节大纲：`[chapter:]` 只组织，不进入运行。 */
+test.describe("E73 章节大纲（桌面本地库）", () => {
+  test("两章 Beat 在桥段里分组显示，保存后属性保留", async ({ page }) => {
+    await page.addInitScript(DESKTOP_MARKER_INIT);
+    await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
+    await page.getByRole("button", { name: "新建剧本" }).click();
+    await page.getByPlaceholder("剧本标题").fill("章节判据");
+    await page.getByRole("button", { name: "创建" }).click();
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 8000 });
+    await page.getByRole("tab", { name: "剧本", exact: true }).click();
+    const editor = page.getByRole("textbox", { name: "AXS 剧本编辑器" });
+    await expect(editor).toBeVisible({ timeout: 8000 });
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText(`# 门外 [chapter: 第一幕]
+雨声。
+
+# 店内 [chapter: 第二幕]
+风声。
+`);
+    const save = page.getByRole("button", { name: "保存剧本" });
+    await save.click();
+    await expect(save).toBeEnabled({ timeout: 15_000 });
+
+    await expect(page.getByText("第一幕", { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText("第二幕", { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(editor).toContainText("[chapter: 第一幕]");
+    await expect(editor).toContainText("[chapter: 第二幕]");
+  });
+});
+
+/* E74 跨工程正文搜索：桌面本地库，只读 axsSource，不上传。 */
+test.describe("E74 跨工程正文搜索（桌面本地库）", () => {
+  test("搜索正文命中另一个工程，点击命中打开它", async ({ page }) => {
+    await page.addInitScript(DESKTOP_MARKER_INIT);
+    await page.goto("/studio/projects?storage=memory", { waitUntil: "load" });
+    await page.getByRole("button", { name: "新建剧本" }).click();
+    await page.getByPlaceholder("剧本标题").fill("正文检索甲");
+    await page.getByRole("button", { name: "创建" }).click();
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 8000 });
+    await page.getByRole("tab", { name: "剧本", exact: true }).click();
+    const editor = page.getByRole("textbox", { name: "AXS 剧本编辑器" });
+    await editor.waitFor();
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText("# 开始\n风声从门缝里进来。\n");
+    const save = page.getByRole("button", { name: "保存剧本" });
+    await save.click();
+    await expect(save).toBeEnabled({ timeout: 15_000 });
+
+    await page.getByRole("link", { name: "剧本列表" }).click();
+    await expect(page.getByRole("button", { name: "新建剧本" })).toBeVisible({ timeout: 8000 });
+    await page.getByRole("button", { name: "正文", exact: true }).click();
+    await page.getByPlaceholder("搜索剧本...").fill("风声");
+    await expect(page.getByText(/正文命中/)).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText("风声从门缝里进来。")).toBeVisible({ timeout: 8000 });
+
+    await page.getByRole("button", { name: /正文检索甲/ }).click();
+    await expect(page).toHaveURL(/\/studio\/projects\/[^/]+$/, { timeout: 8000 });
   });
 });

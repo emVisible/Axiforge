@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compileStory, type CompilerProjectInput } from "./compiler";
+import { emptyRelationsMeta } from "./relationMeta";
+import { emptyWorld } from "./world";
 import type { StoryPackage } from "./ir";
 
 /**
@@ -280,6 +282,53 @@ describe("编译器 — 叙事字段与分支回退", () => {
       { id: "x1", term: "锚点", definition: "" },
     ]);
     expect(compileStory(input({ playMeta: null })).glossary).toEqual([]);
+  });
+
+  it("playMeta 里的世界志随编译产物下发", () => {
+    const world = {
+      ...emptyWorld(),
+      pages: [
+        { id: "p1", name: "港", parentPageId: null, image: null, kind: "region" as const, defaultZoom: 1 },
+      ],
+    };
+    expect(compileStory(input({ playMeta: { world } })).world).toEqual(world);
+    expect(compileStory(input()).world).toBeUndefined();
+  });
+
+  it("有关系注册表时，关系键里的显示名换成角色 ref（玩家别名归一到 player）", () => {
+    const pkg = compileStory(input({
+      playMeta: {
+        relations: {
+          ...emptyRelationsMeta(),
+          pairs: [
+            { id: "c1.player", from: "c1", to: "player", initial: {}, notes: "" },
+          ],
+        },
+      },
+      nodes: [
+        node("n1", {
+          effects: [
+            { type: "relationship", key: "凛.玩家.trust", value: 2, operator: "add" },
+          ],
+          script: [
+            {
+              op: "choice",
+              options: [
+                {
+                  label: "相信",
+                  condition: { type: "relationship", key: "凛.玩家.trust", operator: "gte", value: 1 },
+                },
+              ],
+            },
+          ],
+        }),
+      ],
+    }));
+    expect(pkg.beats[0]!.effects?.[0]?.key).toBe("c1.player.trust");
+    expect(pkg.beats[0]!.script[0]).toMatchObject({
+      op: "choice",
+      options: [{ condition: { key: "c1.player.trust" } }],
+    });
   });
 
   it("顶层没有节点时回退到 scene.nodes（旧数据形状）", () => {

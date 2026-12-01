@@ -39,7 +39,9 @@ export default function UserAccountMenu({ variant = "light" }: UserAccountMenuPr
         ) : (
           <UserRound className="h-3.5 w-3.5" strokeWidth={1.75} />
         )}
-        <span className="max-w-[8rem] truncate">{loading ? "…" : displayLabel}</span>
+        <span className="hidden max-w-[8rem] truncate sm:inline">
+          {loading ? "…" : displayLabel}
+        </span>
         <ChevronDown className={`h-3 w-3 opacity-50 transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.75} />
       </button>
 

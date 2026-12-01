@@ -4,11 +4,29 @@
 
 ## 接手顺序
 
-1. [桌面重构交接](./HANDOFF.md)：当前工作区状态、已验证结果、保护边界和下一步。
-2. [桌面重构执行计划](./REFACTOR.md)：当前唯一工程执行清单与验收门禁。
-3. [内核设计](./KERNEL_DESIGN.md)：Draft/Transaction/Journal、投影与 StorageProvider 契约。
-4. [架构决策索引](./ADR/README.md)：已采纳决策；具体未决产品选择以 ADR-029 为准。
-5. [用户文档](./user/README.md)：面向 Axiforge 使用者的桌面工程与 AXS 说明。
+1. [核心体验推进计划](./PLAN-core-experience.md)：**唯一进度真相源**与下一版执行入口。
+2. [桌面重构交接](./HANDOFF.md)：当前工作区状态、已验证结果、保护边界和下一步。
+3. [产品方向](./PLAN-product-direction.md)：RelationNovel 定位、竞品笔记、模块契约、反 AI 硬约束。
+4. [内核设计](./KERNEL_DESIGN.md)：Draft/Transaction/Journal、投影与 StorageProvider 契约。
+5. [架构决策索引](./ADR/README.md)：已采纳决策；工作台不接 AI 以 ADR-031 为准。
+6. [用户文档](./user/README.md)：面向 Axiforge 使用者的桌面工程与 AXS 说明。
+7. [桌面重构执行计划](./REFACTOR.md)：桌面化历史宪章与工程门禁，不再充当产品路线。
+
+## 路线与方向（2026-11-28 更新）
+
+**当前状态**：V1–V14 中除 V12 外全部完成，A1–A4 完成；V15 RelationNovel 已完成第一版；V16/V17 世界志项目级第一版已完成；**V19 可嵌入分片 v1 已完成**；**V20 稿本第一版与长篇迭代已落地**；**世界/地图方向已调整**：世界将上升为顶层容器、地图作为核心视图；V21 Gate 1 数据层与 Gate 2 最小切片已落地：`axiforge-world` 世界包、本地世界库、项目↔世界绑定、`/studio/worlds` 世界库/世界主页/项目卡世界徽标与最小地图编辑（含底图导入）；官方默认世界「交汇港」、只读/Fork/seed 与 70 Beat / 7 章长篇「潮汐档案」已落地；2D/3D 呈现层已入 [ADR-033](ADR/033-narrative-presentation-modalities.md)（未排期）；Gate 0S 自我 dogfood 与 V22 完整地图工作台待做；A5 包定义暂停；V18 边玩边改暂缓。
+
+- [核心体验路线](./PLAN-core-experience.md)：V1–V23 版本计划与进度台账（唯一进度真相源）。
+- [产品方向](./PLAN-product-direction.md)：RelationNovel 定位、竞品笔记、模块契约、反 AI 硬约束。
+- [关系型叙事](./PLAN-relation-novel.md)：RelationNovel 的数据、关系台、关系页与验收。
+- [AXS 日常语法](./PLAN-axs-everyday.md)：写作面零 `@`、斜杠命令与格式化回规范 AXS。
+- [边玩边改](./PLAN-live-authoring.md)：暂停编辑、舞台选中与状态重折叠。
+- [世界与地图](./PLAN-world-map.md)：世界容器、地图类型/图层、公开阅读与 V21–V23；含真实人群与社区调研。
+- [交汇港：官方世界与长篇示例](./PLAN-official-world.md)：默认官方世界、25–35 分钟长篇、地图/场景/角色素材清单与导入偏好。
+- [地图系统设计哲学](./PLAN-map-system.md)：Scale/Lens/Variant/Nesting、内隐式创建、三工具与作者/读者切换。
+- [可嵌入分片](./PLAN-embeddable-fragment.md)：Fragment 契约、三种呈现模式与 Web 宿主桥。
+- [创作者体验](./PLAN-creator-experience.md)：二三律、首启路径、可测指标与反模式。
+- [视觉/音频资产](./PLAN-visual-audio-assets.md)：资产专项 A1–A7 与调研。
 
 ## 当前参考
 

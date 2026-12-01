@@ -1,5 +1,5 @@
 {
-  "apps/web/src/features/player/pages/PlayerPage.tsx": 13,
+  "apps/web/src/features/player/pages/PlayerPage.tsx": 11,
   "apps/web/src/features/player/components/CodexPanel.tsx": 10,
   "apps/web/src/features/player/components/GalleryPanel.tsx": 5,
   "apps/web/src/features/player/components/RouteReplayPanel.tsx": 4,

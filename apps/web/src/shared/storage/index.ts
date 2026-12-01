@@ -23,6 +23,7 @@ import { seedDesktopIfEmpty, type SeedOutcome } from "./desktopSeed";
 import { syncStarterCatalog, type StarterCatalogSyncOutcome } from "./starterCatalog";
 import { getCreatorId } from "@/shared/lib/creatorId";
 import { importProjectFromAxsp } from "./axspImport";
+import { seedOfficialWorld } from "./officialWorlds";
 
 // 外提到 axspImport.ts（G1 行数预算）；调用方的 import 路径保持不变
 export { importProjectFromAxsp };
@@ -106,6 +107,11 @@ export function bundleToResponse(b: ProjectBundle): ProjectResponse {
     genre: b.meta.genre,
     world_setting: b.meta.worldSetting,
     rules: b.meta.rules,
+    play_meta: {
+      ...(b.relations ? { relations: b.relations } : {}),
+      ...(b.world ? { world: b.world } : {}),
+      ...(b.manuscript ? { manuscript: b.manuscript } : {}),
+    },
     is_public: b.meta.isPublic,
     is_meta: b.meta.isMeta,
     view_count: 0,
@@ -147,6 +153,13 @@ export function getStorageProviderBranch(): StorageProviderBranch | null {
   return lastProviderBranch;
 }
 
+/** DEV 的 `?storage=memory` 宿主：Tauri marker 只用于选 Provider，文件框仍走浏览器分支才可测。 */
+export function isMemoryPreview(): boolean {
+  return import.meta.env.DEV
+    && typeof window !== "undefined"
+    && (window as unknown as Record<string, string>).__AXIFORGE_PROVIDER_BRANCH__ === "memory";
+}
+
 function markStorageProviderBranch(branch: StorageProviderBranch) {
   lastProviderBranch = branch;
   // DEV 才挂给页面：e2e 的红消息要能直接说出"这一页其实没挂上本地库"，生产产物里不留这个句柄
@@ -170,7 +183,11 @@ export async function createStorageProvider(): Promise<StorageProvider> {
   ) {
     markStorageProviderBranch("memory");
     setLocalAssetRoot(null);
-    return new MemoryStorageProvider();
+    const provider = new MemoryStorageProvider();
+    if (new URLSearchParams(window.location.search).get("official") === "1" && provider.worldLibrary) {
+      await seedOfficialWorld(provider.worldLibrary);
+    }
+    return provider;
   }
   if (isTauriEnvironment()) {
     markStorageProviderBranch("shell");
@@ -183,6 +200,7 @@ export async function createStorageProvider(): Promise<StorageProvider> {
     );
     await provider.init();
     catalogSyncOutcome = await syncStarterCatalog(provider);
+    if (provider.worldLibrary) await seedOfficialWorld(provider.worldLibrary);
     if (!seedOnce) seedOnce = seedDesktopIfEmpty(provider, importProjectFromAxsp);
     seedOutcome = await seedOnce;
     return provider;
@@ -290,7 +308,7 @@ export async function saveBinaryFile(
   bytes: Uint8Array,
   mime = "application/zip",
 ): Promise<boolean> {
-  if (isTauriEnvironment()) {
+  if (isTauriEnvironment() && !isMemoryPreview()) {
     const { save } = await import("@tauri-apps/plugin-dialog");
     const fs = await import("@tauri-apps/plugin-fs");
     const path = await save({ defaultPath: defaultName });
@@ -312,7 +330,7 @@ export async function saveBinaryFile(
 
 /** 平台二进制读取：桌面 dialog+fs；浏览器 file input（返回 null=用户取消） */
 export async function openBinaryFile(accept: string): Promise<Uint8Array | null> {
-  if (isTauriEnvironment()) {
+  if (isTauriEnvironment() && !isMemoryPreview()) {
     const { open } = await import("@tauri-apps/plugin-dialog");
     const fs = await import("@tauri-apps/plugin-fs");
     const path = await open({

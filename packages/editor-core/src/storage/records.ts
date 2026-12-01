@@ -6,6 +6,8 @@
  * 仍由 types.ts 再导出，消费方 import 路径不变。
  */
 
+import type { ManuscriptDocument, RelationsMeta, WorldDocument } from "@axiforge/core";
+
 /**
  * 工程内的舞台（`project_scenes` 行）。
  *
@@ -217,6 +219,12 @@ export interface ProjectBundle {
   readonly scenes: readonly StoredScene[];
   readonly roles: readonly StoredRole[];
   readonly assetRefs: readonly StoredAssetRef[];
+  /** 关系注册表；旧 `.axsp` 没有这一格，缺席与显式 null 同义 */
+  readonly relations?: RelationsMeta | null;
+  /** 世界志文档；旧 `.axsp` 没有这一格，缺席与显式 null 同义 */
+  readonly world?: WorldDocument | null;
+  /** 稿本文档；旧 `.axsp` 没有这一格，缺席与显式 null 同义 */
+  readonly manuscript?: ManuscriptDocument | null;
 }
 
 /** 一次原子叙事保存（nodes/edges/axs_source 同批提交，对应后端 sync 语义） */

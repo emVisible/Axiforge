@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MemoryStorageProvider, collectAssetRefs, unpackAxsp } from "@axiforge/editor-core";
+import {
+  MemoryStorageProvider,
+  collectAssetRefs,
+  unpackAxsp,
+  type StorageProvider,
+} from "@axiforge/editor-core";
 import { exportProjectAsAxsp, importProjectFromAxsp } from "./index";
 import { HttpStorageProvider } from "./httpStorageProvider";
 
@@ -7,6 +12,14 @@ import { HttpStorageProvider } from "./httpStorageProvider";
  * .axsp 导出/导入组合的往返等价验证（Memory 基准实现）。
  * 导入 = 现有契约组合（createProject + saveNarrative + addRole），不新增接口方法。
  */
+
+describe("Provider 能力边界", () => {
+  it("本地 Provider 有世界库，HTTP Provider 明确没有", () => {
+    const http: StorageProvider = new HttpStorageProvider("u-test");
+    expect(new MemoryStorageProvider().worldLibrary).toBeDefined();
+    expect(http.worldLibrary).toBeUndefined();
+  });
+});
 
 describe(".axsp 导出/导入组合", () => {
   it("export → import：新工程数据与原工程等价（新 id）", async () => {
@@ -37,6 +50,19 @@ describe(".axsp 导出/导入组合", () => {
       edges: [{ id: "e1", source: "n1", target: "n2", label: "继续" }],
     });
     await provider.addRole(id, { characterRefId: "char-9" });
+    await provider.saveManuscript(id, {
+      version: 1,
+      title: "原工程稿本",
+      chapters: [
+        {
+          id: "ch1",
+          title: "第一章",
+          body: "雨停以后。",
+          beatId: "n1",
+          refs: [{ kind: "character", id: "char-9" }],
+        },
+      ],
+    });
 
     // 导出
     const packed = await exportProjectAsAxsp(provider, id);
@@ -91,6 +117,14 @@ describe(".axsp 导出/导入组合", () => {
     expect(copy.data.roles.map((r) => r.characterRefId)).toEqual(
       orig.data.roles.map((r) => r.characterRefId),
     );
+    expect(copy.data.manuscript?.title).toBe("原工程稿本");
+    expect(copy.data.manuscript?.chapters[0]?.body).toBe("雨停以后。");
+    expect(copy.data.manuscript?.chapters[0]?.refs?.[0]).toMatchObject({
+      kind: "character",
+      id: "char-9",
+    });
+    expect(copyNodeIds.has(copy.data.manuscript?.chapters[0]?.beatId ?? "")).toBe(true);
+    expect(copy.data.manuscript?.chapters[0]?.beatId).not.toBe("n1");
   });
 
   it("道具引用随包往返：挂了两件道具的工程导入后引用还在，不静默丢", async () => {

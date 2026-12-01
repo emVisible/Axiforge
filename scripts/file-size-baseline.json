@@ -1,15 +1,13 @@
 {
-  "apps/web/src/features/player/pages/PlayerPage.tsx": 1247,
+  "apps/web/src/features/player/pages/PlayerPage.tsx": 1221,
   "apps/web/src/features/studio/hooks/useProjectEditor.ts": 1070,
   "apps/web/src/features/studio/cut/TimelineShell.tsx": 713,
   "apps/web/src/features/studio/cut/CutStudioView.tsx": 655,
   "apps/web/src/features/studio/cut/outliner/OutlinerPanel.tsx": 584,
   "apps/web/src/features/character/components/RelationGraph.tsx": 572,
-  "packages/core/src/engine.ts": 568,
+  "packages/core/src/engine.ts": 567,
   "apps/web/src/features/character/pages/CharacterDetailPage.tsx": 543,
-  "apps/web/src/features/studio/components/ScriptEditor.tsx": 512,
   "packages/core/src/compiler.ts": 439,
-  "apps/web/src/features/studio/cut/timelineUtils.ts": 424,
-  "apps/web/src/features/character/pages/StoryEditPage.tsx": 419,
+  "apps/web/src/features/studio/components/ScriptEditor.tsx": 427,
   "apps/web/src/features/studio/flow/NodeInspectorPanel.tsx": 418
 }

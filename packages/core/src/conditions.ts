@@ -257,7 +257,15 @@ export function applyEffects(
       if (!next.relationships) next.relationships = {};
       if (!next.relationships[charA]) next.relationships[charA] = {};
       if (!next.relationships[charA][charB]) next.relationships[charA][charB] = {};
-      next.relationships[charA][charB][field] = value;
+      const bucket = next.relationships[charA][charB];
+      if (effect.operator === "add" || effect.operator === "sub") {
+        const delta = typeof value === "number" ? value : Number(value);
+        if (!Number.isFinite(delta)) continue;
+        const current = typeof bucket[field] === "number" ? bucket[field] : 0;
+        bucket[field] = effect.operator === "add" ? current + delta : current - delta;
+      } else {
+        bucket[field] = value;
+      }
     }
   }
 

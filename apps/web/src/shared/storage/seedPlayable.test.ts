@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MemoryStorageProvider, unpackAxsp } from "@axiforge/editor-core";
-import type { StoryPackage } from "@axiforge/core";
+import { choose, proceed, start, type StoryPackage } from "@axiforge/core";
 import type { AxspBundle } from "@axiforge/editor-core";
 import { describe, expect, it } from "vitest";
 import { importProjectFromAxsp } from "./index";
@@ -43,6 +43,26 @@ function shipsOfficialYansha(file: string): boolean {
   const unpacked = unpackAxsp(new Uint8Array(readFileSync(join(SEED_DIR, file))));
   if (!unpacked.ok) throw new Error(`${file} 解包失败：${unpacked.error.code}`);
   return unpacked.data.characters.some((c) => c.catalogKey === "character:yansha");
+}
+
+function playLabels(
+  pkg: StoryPackage,
+  labels: readonly string[],
+): ReturnType<typeof start> {
+  let result = start(pkg);
+  for (const label of labels) {
+    while (result.view.waiting === "say") result = proceed(pkg, result.state);
+    if (result.view.waiting !== "choice") {
+      throw new Error(`还没到选项「${label}」，当前等待 ${result.view.waiting}`);
+    }
+    const index = result.view.choices?.findIndex((choice) => choice.label === label) ?? -1;
+    if (index < 0) {
+      throw new Error(`当前选项里没有「${label}」：${result.view.choices?.map((c) => c.label).join(" / ")}`);
+    }
+    result = choose(pkg, result.state, index);
+  }
+  while (result.view.waiting === "say") result = proceed(pkg, result.state);
+  return result;
 }
 
 describe("随包示范作首启可玩", () => {
@@ -172,6 +192,11 @@ describe("随包示范作首启可玩", () => {
           "舞台背景",
           "道具清单（包内 assetRefs 为空）",
         ],
+        "tide-archive.axsp": [
+          "术语表（后端 play_meta 有，包里没有）",
+          "舞台背景",
+          "道具清单（包内 assetRefs 为空）",
+        ],
       };
 
       it("随包内容仍然缺的那几项，一项不多一项不少（在册漂移）", async () => {
@@ -188,4 +213,103 @@ describe("随包示范作首启可玩", () => {
       });
     });
   }
+
+  it("潮汐档案：快速路线可达三个结局", async () => {
+    const { pkg } = await playShippedPackage("tide-archive.axsp");
+    const route = [
+      "把三年前的票根放在她手边",
+      "先问账本和拾遗会",
+      "先去问拾遗会的人",
+      "问他账本在哪里",
+      "把账本带走",
+      "说现在就去信号山",
+      "先问沈叔为什么守灯",
+      "问他三年前看见了什么",
+      "直接去旧站台",
+      "握住她的手",
+      "一起去档案馆",
+      "把账本交给她",
+      "直接回店里",
+    ];
+    const endings: [string, string][] = [
+      ["修复录音带，把过去留在店里", "回声再启"],
+      ["把账本和档案一起公开", "潮汐公开"],
+      ["把钥匙留下，等下一次退潮", "未完的约定"],
+    ];
+    for (const [choice, ending] of endings) {
+      const reached = playLabels(pkg, [...route, choice]);
+      expect(pkg.beats.find((beat) => beat.id === reached.view.beatId)?.endingLabel).toBe(ending);
+    }
+  });
+
+  it("潮汐档案：白鹭号支线会记住周晚的选择，并把公开结局收束到共同署名", async () => {
+    const { pkg } = await playShippedPackage("tide-archive.axsp");
+    const route = [
+      "把三年前的票根放在她手边",
+      "先问账本和拾遗会",
+      "先去问拾遗会的人",
+      "问他账本在哪里",
+      "翻账本夹层",
+      "问老人周晚是谁",
+      "把名单带走",
+      "说现在就去信号山",
+      "先问沈叔为什么守灯",
+      "问他三年前看见了什么",
+      "直接去旧站台",
+      "握住她的手",
+      "一起去档案馆",
+      "把账本交给她",
+      "去地下室看那只箱子",
+      "去七号泊位找白鹭号",
+      "问她三年前在船上看见了什么",
+      "把账本给她看",
+      "答应公开时写下她的名字",
+      "带她回店里",
+      "把账本和档案一起公开",
+    ];
+    const reached = playLabels(pkg, route);
+    expect(reached.state.vars.flags.zhou_public).toBe(true);
+    expect(reached.state.vars.flags.saw_ship_cabin).toBe(true);
+    expect(pkg.beats.find((beat) => beat.id === reached.view.beatId)?.endingLabel).toBe(
+      "潮汐公开",
+    );
+  });
+
+  it("教程：世界志随包下发，地图指令跟着玩家当前位置走", async () => {
+    const { pkg } = await playShippedPackage("tutorial-echo.axsp");
+    expect(pkg.world?.pages).toHaveLength(2);
+    expect(pkg.world?.places).toHaveLength(6);
+    expect(pkg.world?.routes).toHaveLength(3);
+    const reached = playLabels(pkg, ["走进店里"]);
+    expect(reached.state.map?.currentPlaceId).toBe("place:tutorial/shop");
+    expect(reached.state.map?.unlockedPlaceIds).toContain("place:tutorial/shop");
+  });
+
+  it("教程：关系初值 + 票根/铃铛两个事实决定「回声再启」结局", async () => {
+    const { pkg } = await playShippedPackage("tutorial-echo.axsp");
+    const yanshaRef = pkg.characters[0]!.id;
+    expect(pkg.relations?.pairs[0]).toMatchObject({
+      from: yanshaRef,
+      to: "player",
+      initial: { closeness: 1, trust: 0 },
+    });
+
+    const earned = playLabels(pkg, [
+      "走进店里",
+      "先看看柜台上的旧物",
+      "问铃铛为什么留着",
+      "请她修复这盘录音带",
+    ]);
+    expect(pkg.beats.find((beat) => beat.id === earned.view.beatId)?.endingLabel).toBe("回声再启");
+
+    const missed = playLabels(pkg, [
+      "走进店里",
+      "把三年前的票根递给她",
+      "请她修复这盘录音带",
+    ]);
+    expect(pkg.beats.find((beat) => beat.id === missed.view.beatId)?.endingLabel).toBe("未完的约定");
+    expect(missed.state.vars.relationships).toMatchObject({
+      [yanshaRef]: { player: { closeness: 2, trust: 1 } },
+    });
+  });
 });

@@ -1,0 +1,53 @@
+{
+  "version": "0.1.0",
+  "worldId": "world:official/jiaohuigang",
+  "title": "交汇港",
+  "generatedAt": "2026-11-30",
+  "maps": [
+    {
+      "key": "map:jiaohuigang/world",
+      "title": "交汇港·世界图",
+      "scale": "world",
+      "image": "/media/worlds/jiaohuigang/maps/world-atlas.jpg",
+      "width": 1792,
+      "height": 1024
+    },
+    {
+      "key": "map:jiaohuigang/old-town",
+      "title": "潮汐旧城区",
+      "scale": "city",
+      "image": "/media/worlds/jiaohuigang/maps/old-town-atlas.jpg",
+      "width": 1536,
+      "height": 1024
+    },
+    {
+      "key": "map:jiaohuigang/shop",
+      "title": "回声修复店",
+      "scale": "interior",
+      "image": "/media/worlds/jiaohuigang/maps/shop-floor.jpg",
+      "width": 1280,
+      "height": 1024
+    }
+  ],
+  "scenes": [
+    {
+      "key": "scene:jiaohuigang/tidal-market",
+      "image": "/media/worlds/jiaohuigang/scenes/tidal-market.jpg",
+      "width": 1792,
+      "height": 1024
+    },
+    {
+      "key": "scene:jiaohuigang/signal-hill",
+      "image": "/media/worlds/jiaohuigang/scenes/signal-hill-night.jpg",
+      "width": 1792,
+      "height": 1024
+    },
+    {
+      "key": "scene:jiaohuigang/archive",
+      "image": "/media/worlds/jiaohuigang/scenes/archive-hall.jpg",
+      "width": 1792,
+      "height": 1024
+    }
+  ],
+  "source": "Axiforge official sample; generated 2026-11-30; no baked labels or pins"
+}

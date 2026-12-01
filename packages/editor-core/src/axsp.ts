@@ -14,6 +14,7 @@ import { unzipSync, zipSync } from "fflate";
 import type { ProjectBundle, StoredCharacter } from "./storage/types";
 import { err, ok, type StorageResult } from "./storage/types";
 import { classifyAssetRef } from "./storage/assets";
+import { normalizeManuscript, normalizeWorldDocument } from "@axiforge/core";
 
 export const AXSP_FORMAT = "axsp";
 export const AXSP_VERSION = 2;
@@ -206,7 +207,9 @@ interface AxspManifestV1 {
 export {
   remapCharacterIds,
   remapInstructionAssets,
+  remapManuscriptSceneRefs,
   remapNodeIds,
+  remapWorldSceneRefs,
 } from "./axspRemap";
 
 function readJson<T>(
@@ -249,7 +252,14 @@ function normalizeBundle(project: ProjectBundle): StorageResult<ProjectBundle> {
       detail: "project.assetRefs 存在但不是数组（键缺失才是旧版本；键在而形状错是坏输入）",
     });
   }
-  return ok(project);
+  const normalized = { ...project };
+  if (project.world !== undefined) {
+    normalized.world = normalizeWorldDocument(project.world).document;
+  }
+  if (project.manuscript !== undefined) {
+    normalized.manuscript = normalizeManuscript(project.manuscript).document;
+  }
+  return ok(normalized);
 }
 
 /**
@@ -273,6 +283,12 @@ export function collectAssetRefs(
     if (typeof value === "string" && classifyAssetRef(value) === "local") refs.add(value);
   };
   addLocal(project.meta?.coverImage);
+  for (const page of project.world?.pages ?? []) addLocal(page.image);
+  for (const place of project.world?.places ?? []) {
+    addLocal(place.icon);
+    addLocal(place.ambience);
+    addLocal(place.bgm);
+  }
   for (const node of project.nodes) {
     const nd = node.narrativeData as Record<string, unknown> | null;
     if (!nd) continue;

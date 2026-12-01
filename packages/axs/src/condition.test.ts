@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COND_OP_RE, parseCondition, parseLiteral, printLiteral } from "./condition";
 import { parseAxs } from "./parse";
-import { printCondition } from "./print";
+import { printAxs, printCondition } from "./print";
 
 describe("parseLiteral / printLiteral", () => {
   it("round-trips primitives", () => {
@@ -49,6 +49,43 @@ describe("parseCondition", () => {
     expect(doc.beats[0]!.effects).toEqual([
       { type: "relationship", key: "堰纱.玩家.trust", value: 10 },
     ]);
+  });
+
+  it("关系增量 += / -= 解析成 add/sub，并原样打印", () => {
+    const doc = parseAxs(`# 开场
+@relation 堰纱.玩家.trust += 1
+@relation 堰纱.玩家.closeness -= 2`);
+    expect(doc.beats[0]!.effects).toEqual([
+      { type: "relationship", key: "堰纱.玩家.trust", value: 1, operator: "add" },
+      { type: "relationship", key: "堰纱.玩家.closeness", value: 2, operator: "sub" },
+    ]);
+    expect(doc.diagnostics).toEqual([]);
+    expect(printAxs(doc)).toContain("@relation 堰纱.玩家.trust += 1");
+    expect(printAxs(doc)).toContain("@relation 堰纱.玩家.closeness -= 2");
+  });
+});
+
+describe("@map 指令", () => {
+  it("解析 open/close/goto/unlock，并原样打印", () => {
+    const doc = parseAxs(`# 市集
+@map open page:city
+@map goto 旧码头
+@map unlock 站台
+@map close`);
+    expect(doc.beats[0]!.script).toEqual([
+      { op: "map", action: "open", target: "page:city" },
+      { op: "map", action: "goto", target: "旧码头" },
+      { op: "map", action: "unlock", target: "站台" },
+      { op: "map", action: "close", target: null },
+    ]);
+    expect(printAxs(doc)).toContain("@map goto 旧码头");
+    expect(printAxs(doc)).toContain("@map close");
+  });
+
+  it("未知动作只警告，不吞指令", () => {
+    const doc = parseAxs("# 市集\n@map teleport 旧码头");
+    expect(doc.beats[0]!.script[0]).toMatchObject({ op: "map", action: "teleport" });
+    expect(doc.diagnostics.some((d) => d.message.includes("@map"))).toBe(true);
   });
 });
 

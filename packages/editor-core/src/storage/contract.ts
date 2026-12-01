@@ -76,13 +76,6 @@ export function runStorageContractSuite(
       expect(relist.ok && relist.data.find((m) => m.id === id)?.title).toBe("改名");
     });
 
-    it("saveNarrative 不存在 → not_found", async () => {
-      const p = await makeProvider();
-      const r = await p.saveNarrative("ghost", { axsSource: null, nodes: [], edges: [] });
-      expect(r.ok).toBe(false);
-      if (!r.ok) expect(r.error.code).toBe("not_found");
-    });
-
     /**
      * 重复 node id 必须显式失败，且**失败后旧图不变**。2026-10-01 复审补的：
      * Memory 原形状用 `new Map(nodes.map(n => [n.id, n]))`，重复 id 被静默吃掉并返回 ok

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="sea" cx=".3" cy=".3" r=".9">
+      <stop offset="0" stop-color="#1d3540"/>
+      <stop offset="1" stop-color="#071016"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sea)"/>
+  <path d="M90 690 C250 600 340 520 470 500 C600 478 620 350 760 300 C900 250 1000 340 1120 360 C1260 384 1350 300 1510 270 L1600 470 L1480 690 C1320 720 1220 660 1080 690 C920 724 860 820 660 790 C470 762 300 800 90 690 Z" fill="#445657" stroke="#a2b1aa" stroke-opacity=".35" stroke-width="3"/>
+  <path d="M310 650 C430 590 540 610 640 560 C760 500 850 520 960 470 C1080 416 1160 420 1270 370" fill="none" stroke="#d4c7a1" stroke-opacity=".5" stroke-width="3" stroke-dasharray="14 12"/>
+  <g fill="#bdcac4" font-family="Georgia, serif">
+    <text x="100" y="110" font-size="42" letter-spacing="8" opacity=".68">THE TIDAL REACH</text>
+    <text x="106" y="140" font-size="17" letter-spacing="4" opacity=".4">ECHO WORLD · SHEET 01</text>
+    <text x="1020" y="760" font-size="26" letter-spacing="5" opacity=".36">OUTER SHOALS</text>
+  </g>
+  <g fill="#d4c7a1" font-family="Georgia, serif" font-size="20" opacity=".62">
+    <text x="455" y="655">ECHO HARBOR</text>
+    <text x="970" y="470">THE NARROWS</text>
+    <text x="250" y="790">SALT MARSHES</text>
+  </g>
+</svg>

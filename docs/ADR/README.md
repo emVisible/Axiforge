@@ -5,12 +5,12 @@
 | [ADR-001](./001-six-layer-character-model.md) | v1.0 保留六层 JSONB 角色创作模型 | 已采纳 |
 | [ADR-008](./008-narrative-ir-and-compiler.md) | Narrative IR + Story Compiler（桥1·脊椎） | 已采纳 |
 | [ADR-009](./009-flow-script-two-layer.md) | Flow / Script 两层分离（桥2·演出本体） | 已采纳 |
-| [ADR-015](./015-ai-assisted-creation.md) | AI 辅助创作供应商与成本（规则优先 + 可选 LLM） | 已采纳 |
+| [ADR-015](./015-ai-assisted-creation.md) | AI 辅助创作供应商与成本（规则优先 + 可选 LLM） | 已被 ADR-031 取代 |
 | [ADR-016](./016-axs-narrative-language.md) | AXS 叙事文本语言（文本为真相源） | 已采纳 |
 | [ADR-017](./017-node-independence-and-stage.md) | 节点独立于场景，场景降级为舞台 | 已采纳 |
 | [ADR-018](./018-content-governance.md) | 内容治理状态机与轻量风控 | 已采纳 |
 | [ADR-019](./019-studio-sidebar-and-workspace-templates.md) | Studio 侧栏与工作区模板 | 已采纳 |
-| [ADR-020](./020-llm-multi-provider-local-first.md) | LLM 多供应商本地优先 | 已采纳 |
+| [ADR-020](./020-llm-multi-provider-local-first.md) | LLM 多供应商本地优先 | 已被 ADR-031 取代 |
 | [ADR-021](./021-comment-system.md) | 评论系统 | 已采纳 |
 | [ADR-022](./022-cut-studio-three-track-projection.md) | 剪辑工作台与三轨投影 | 已采纳 |
 | [ADR-023](./023-theme-and-workstation-shell.md) | 全局日夜主题与剪辑台 Panel Shell | 已采纳 |
@@ -20,6 +20,9 @@
 | [ADR-027](./027-axs-single-grammar-authority.md) | AXS 语法单一权威：废除 `【】` 方言与 Python 侧第二解析器 | 已采纳 |
 | [ADR-028](./028-moderation-decision-layer-in-admin.md) | 审核判断层收进中台（Clearance 融合与 `ModerationProvider` 落地） | 已采纳 |
 | [ADR-029](./029-desktop-only-build-target.md) | 桌面是唯一构建与发布目标，web 端与第二套数据通路退场 | 已采纳 |
+| [ADR-031](./031-no-ai-workbench.md) | 工作台不接 AI（取代 ADR-015/020） | 已采纳 |
+| [ADR-032](./032-world-container-binding-visibility.md) | 世界容器的命名、绑定与可见性 | 提案（Gate 0 后可改） |
+| [ADR-033](./033-narrative-presentation-modalities.md) | 叙事呈现层与 2D/3D 资产模态 | 提案（长期方向，未排期） |
 
 ## 历史议题清单（来自已归档路线图，不代表当前待办）
 

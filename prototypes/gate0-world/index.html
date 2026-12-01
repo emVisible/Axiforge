@@ -1,0 +1,1488 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Axiforge · Gate 0 世界原型</title>
+<style>
+  :root {
+    --paper: #f4efe4;
+    --paper-deep: #e9e0cf;
+    --surface: #fffaf0;
+    --ink: #24211c;
+    --muted: #6d665a;
+    --faint: #9a9183;
+    --line: #d6cbb8;
+    --line-strong: #b9ab94;
+    --accent: #a65f2a;
+    --accent-soft: #f0d9c6;
+    --danger: #9d3d30;
+    --shadow: 0 18px 50px rgba(62, 47, 28, .12);
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, "PingFang SC", sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", "Songti SC", Georgia, serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: #ded5c5;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    overflow: hidden;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .hidden { display: none !important; }
+
+  #app {
+    height: 100%;
+    display: grid;
+    grid-template-rows: 58px 1fr;
+    background: var(--paper);
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 86%, var(--paper));
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-family: var(--serif);
+    font-size: 16px;
+    letter-spacing: .02em;
+    white-space: nowrap;
+  }
+  .brand small {
+    font-family: var(--sans);
+    font-size: 10px;
+    letter-spacing: .14em;
+    color: var(--faint);
+    text-transform: uppercase;
+  }
+  .title-input {
+    flex: 1;
+    min-width: 120px;
+    max-width: 420px;
+    border: 0;
+    border-bottom: 1px dashed transparent;
+    background: transparent;
+    font-family: var(--serif);
+    font-size: 17px;
+    padding: 5px 2px;
+  }
+  .title-input:hover, .title-input:focus { border-bottom-color: var(--line-strong); outline: none; }
+  body[data-mode="reader"] .title-input { display: none; }
+  .top-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .mode-switch {
+    display: flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .mode-switch button {
+    border: 0;
+    background: transparent;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .mode-switch button[aria-selected="true"] {
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .ghost-btn {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: transparent;
+    padding: 6px 10px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .ghost-btn:hover { border-color: var(--line-strong); color: var(--ink); }
+  .timer-badge {
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .author-layout {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) 0;
+  }
+  .author-layout.inspecting { grid-template-columns: 58px minmax(0, 1fr) 320px; }
+
+  .toolrail {
+    border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--paper-deep) 58%, var(--surface));
+    padding: 12px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 0;
+  }
+  .tool {
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    padding: 8px 2px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .tool .glyph { font-family: var(--serif); font-size: 17px; line-height: 1; }
+  .tool:hover { background: color-mix(in srgb, var(--surface) 65%, transparent); color: var(--ink); }
+  .tool[aria-pressed="true"] {
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--accent);
+    box-shadow: 0 1px 4px rgba(62, 47, 28, .08);
+  }
+  .tool kbd {
+    font-family: var(--sans);
+    font-size: 9px;
+    color: var(--faint);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 3px;
+  }
+  .rail-note {
+    margin-top: auto;
+    color: var(--faint);
+    font-size: 9px;
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  .board-wrap {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    padding: 14px;
+    display: flex;
+  }
+  .board {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 26% 18%, rgba(255,255,255,.72), transparent 42%),
+      radial-gradient(circle at 78% 82%, rgba(166,95,42,.08), transparent 46%),
+      repeating-linear-gradient(0deg, transparent 0 47px, rgba(87, 72, 48, .075) 48px),
+      repeating-linear-gradient(90deg, transparent 0 47px, rgba(87, 72, 48, .075) 48px),
+      var(--paper);
+    box-shadow: inset 0 0 90px rgba(80, 62, 38, .09);
+    outline: none;
+  }
+  .board[data-tool="place"] { cursor: crosshair; }
+  .board[data-tool="select"] { cursor: default; }
+  .board[data-tool="connect"] { cursor: cell; }
+  .board:focus-visible { box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 90px rgba(80, 62, 38, .09); }
+
+  .map-meta {
+    position: absolute;
+    left: 16px;
+    top: 13px;
+    right: 16px;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--muted);
+    font-family: var(--serif);
+    font-size: 12px;
+    pointer-events: none;
+  }
+  .map-meta span:last-child { font-family: var(--sans); font-size: 10px; color: var(--faint); }
+  .compass {
+    position: absolute;
+    right: 18px;
+    bottom: 16px;
+    z-index: 2;
+    color: var(--faint);
+    font-family: var(--serif);
+    font-size: 12px;
+    pointer-events: none;
+  }
+  .compass::before {
+    content: "";
+    display: block;
+    width: 1px;
+    height: 26px;
+    margin: 0 auto 4px;
+    background: var(--line-strong);
+  }
+  .empty-hint {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--faint);
+    font-family: var(--serif);
+    font-size: 18px;
+    pointer-events: none;
+  }
+
+  #routes, #readerRoutes {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+  #pins, #readerPins { position: absolute; inset: 0; z-index: 3; }
+
+  .pin { position: absolute; width: 0; height: 0; }
+  .pin .dot {
+    position: absolute;
+    left: -7px;
+    top: -7px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 2px solid var(--surface);
+    box-shadow: 0 0 0 1px var(--ink);
+    pointer-events: auto;
+  }
+  .pin .label {
+    position: absolute;
+    left: 50%;
+    top: 10px;
+    transform: translateX(-50%);
+    max-width: 180px;
+    padding: 2px 6px;
+    border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    color: var(--ink);
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: auto;
+  }
+  .pin:hover .label { border-color: var(--line-strong); }
+  .pin.selected .dot { background: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 5px var(--accent-soft); }
+  .pin.connecting .dot { box-shadow: 0 0 0 1px var(--accent), 0 0 0 6px color-mix(in srgb, var(--accent-soft) 75%, transparent); }
+  .pin.secret .dot { background: transparent; border: 2px dashed var(--muted); box-shadow: none; }
+  .pin.secret .label { border-style: dashed; color: var(--muted); }
+  .pin.secret .label::before { content: "秘密 · "; color: var(--accent); font-size: 9px; }
+
+  .board-hint {
+    position: absolute;
+    left: 16px;
+    bottom: 14px;
+    z-index: 4;
+    max-width: min(440px, calc(100% - 90px));
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.45;
+    pointer-events: none;
+  }
+  .board-hint strong { color: var(--ink); font-weight: 600; }
+
+  .preview-stub {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 8px 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .preview-stub small { color: var(--muted); font-size: 10px; }
+  .primary-btn {
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    background: var(--accent);
+    color: #fff7ec;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+  .primary-btn:hover { filter: brightness(1.05); }
+  .primary-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .link-btn {
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    padding: 0;
+    font-size: 11px;
+  }
+  .link-btn:hover { text-decoration: underline; }
+
+  .inspector {
+    border-left: 1px solid var(--line);
+    background: var(--surface);
+    padding: 18px 18px 24px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .inspector-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .inspector-head h2 { margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600; }
+  .inspector-head .close {
+    margin-left: auto;
+    border: 0;
+    background: transparent;
+    color: var(--faint);
+    font-size: 18px;
+    line-height: 1;
+    padding: 2px 5px;
+  }
+  .field { display: grid; gap: 5px; margin-bottom: 14px; }
+  .field > span { color: var(--muted); font-size: 10px; letter-spacing: .04em; }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--paper);
+    padding: 7px 8px;
+    outline: none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+  .field textarea { min-height: 78px; resize: vertical; line-height: 1.55; }
+  .visibility-row { display: flex; gap: 6px; }
+  .visibility-row button {
+    flex: 1;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: transparent;
+    padding: 7px 6px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .visibility-row button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .inspector-note { color: var(--faint); font-size: 10px; line-height: 1.5; margin: 4px 0 18px; }
+  .danger-btn {
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line));
+    border-radius: 4px;
+    background: transparent;
+    color: var(--danger);
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .reader-layout {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 390px;
+  }
+  .reader-map-wrap { position: relative; min-width: 0; min-height: 0; padding: 14px; }
+  .reader-board {
+    position: relative;
+    height: 100%;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 26% 18%, rgba(255,255,255,.72), transparent 42%),
+      radial-gradient(circle at 78% 82%, rgba(166,95,42,.08), transparent 46%),
+      repeating-linear-gradient(0deg, transparent 0 47px, rgba(87, 72, 48, .075) 48px),
+      repeating-linear-gradient(90deg, transparent 0 47px, rgba(87, 72, 48, .075) 48px),
+      var(--paper);
+    box-shadow: inset 0 0 90px rgba(80, 62, 38, .09);
+  }
+  .reader-board .pin .label { font-family: var(--serif); font-size: 12px; }
+  .reader-aside {
+    border-left: 1px solid var(--line);
+    background: var(--surface);
+    padding: 34px 28px 30px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .eyebrow { margin: 0 0 10px; color: var(--accent); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; }
+  .reader-aside h1 {
+    margin: 0 0 10px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 3.2vw, 46px);
+    font-weight: 500;
+    line-height: 1.1;
+  }
+  .reader-logline { margin: 0 0 24px; color: var(--muted); font-family: var(--serif); font-size: 15px; line-height: 1.65; }
+  .story-card {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--paper);
+    padding: 18px;
+    margin-bottom: 26px;
+    box-shadow: 0 8px 24px rgba(62, 47, 28, .06);
+  }
+  .story-card .kicker { color: var(--accent); font-size: 10px; letter-spacing: .1em; }
+  .story-card h2 { margin: 7px 0 7px; font-family: var(--serif); font-size: 23px; font-weight: 500; }
+  .story-card p { margin: 0 0 13px; color: var(--muted); font-family: var(--serif); line-height: 1.6; }
+  .story-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; color: var(--muted); font-size: 10px; }
+  .reader-section h2 { margin: 0 0 10px; font-family: var(--serif); font-size: 17px; font-weight: 500; }
+  .place-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .place-list button {
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+    background: transparent;
+    padding: 9px 2px;
+    text-align: left;
+    display: grid;
+    gap: 2px;
+  }
+  .place-list button:hover { color: var(--accent); }
+  .place-list strong { font-family: var(--serif); font-size: 14px; font-weight: 500; }
+  .place-list small { color: var(--faint); font-size: 10px; }
+  .reader-note { margin-top: 24px; color: var(--faint); font-size: 10px; line-height: 1.55; }
+
+  .reader-place-card {
+    position: absolute;
+    left: 28px;
+    bottom: 28px;
+    z-index: 5;
+    width: min(290px, calc(100% - 56px));
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--surface);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .reader-place-card .kicker { color: var(--accent); font-size: 9px; letter-spacing: .12em; }
+  .reader-place-card h3 { margin: 5px 0 6px; font-family: var(--serif); font-size: 19px; font-weight: 500; }
+  .reader-place-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+  .reader-place-card .close {
+    position: absolute;
+    right: 6px;
+    top: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--faint);
+  }
+
+  dialog {
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    padding: 0;
+    width: min(620px, calc(100vw - 32px));
+    box-shadow: 0 24px 80px rgba(40, 30, 16, .25);
+  }
+  dialog::backdrop { background: rgba(40, 32, 22, .38); }
+  .dialog-body { padding: 26px 28px 24px; max-height: 86vh; overflow-y: auto; }
+  .dialog-body h2 { margin: 0 0 8px; font-family: var(--serif); font-size: 25px; font-weight: 500; }
+  .dialog-body p { color: var(--muted); line-height: 1.6; }
+  .dialog-body .field { margin-top: 18px; }
+  .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  #facilitator .dialog-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--surface);
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .task {
+    border-top: 1px solid var(--line);
+    padding: 15px 0 5px;
+    margin-top: 14px;
+  }
+  .task h3 { margin: 0 0 6px; font-family: var(--serif); font-size: 17px; font-weight: 500; }
+  .task ol { margin: 7px 0; padding-left: 19px; color: var(--muted); line-height: 1.65; }
+  .task .observe { color: var(--faint); font-size: 11px; line-height: 1.55; }
+  .last-run { color: var(--accent); font-size: 11px; margin-top: 10px; }
+  .session-metrics {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.6;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 9px 10px;
+    margin: 10px 0;
+  }
+  .check-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0 12px; color: var(--muted); font-size: 11px; }
+  .check-row label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .check-row input { accent-color: var(--accent); }
+  .session-notes { width: 100%; min-height: 64px; resize: vertical; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); padding: 7px 8px; font-size: 12px; line-height: 1.55; }
+  .event-details { margin-top: 8px; }
+  .event-details summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 10px;
+    list-style: none;
+  }
+  .event-details summary::-webkit-details-marker { display: none; }
+  .event-details summary::before { content: "▸ "; color: var(--accent); }
+  .event-details[open] summary::before { content: "▾ "; }
+  .event-list {
+    max-height: 132px;
+    overflow: auto;
+    margin-top: 8px;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    line-height: 1.65;
+  }
+  .event-list .empty { color: var(--faint); }
+  .event-time { color: var(--accent); margin-right: 6px; }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    z-index: 20;
+    transform: translate(-50%, 10px);
+    opacity: 0;
+    pointer-events: none;
+    background: var(--ink);
+    color: var(--surface);
+    padding: 9px 14px;
+    border-radius: 4px;
+    font-size: 12px;
+    transition: opacity 160ms ease, transform 160ms ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 900px) {
+    .author-layout, .author-layout.inspecting { grid-template-columns: 52px minmax(0, 1fr); }
+    .inspector { position: absolute; right: 0; top: 58px; bottom: 0; width: min(320px, 92vw); z-index: 8; box-shadow: var(--shadow); }
+    .reader-layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+    .reader-aside { border-left: 0; border-top: 1px solid var(--line); max-height: 45vh; padding: 22px 20px; }
+    .reader-aside h1 { font-size: 30px; }
+    .brand small { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body data-mode="author">
+<div id="app">
+  <header class="topbar">
+    <div class="brand">Axiforge <small>Gate 0 · 世界原型</small></div>
+    <input id="worldTitleInput" class="title-input" aria-label="当前世界名称" maxlength="40" placeholder="未命名世界">
+    <div class="top-actions">
+      <span id="timerBadge" class="timer-badge hidden" role="status" aria-live="polite"></span>
+      <div class="mode-switch" role="tablist" aria-label="作者/读者视图">
+        <button id="authorTab" role="tab" aria-selected="true">作者视图</button>
+        <button id="readerTab" role="tab" aria-selected="false">读者视图</button>
+      </div>
+      <button id="facilitatorBtn" class="ghost-btn" type="button">测试说明</button>
+    </div>
+  </header>
+
+  <main id="authorView" class="author-layout">
+    <aside class="toolrail" aria-label="地图工具">
+      <button class="tool" data-tool="select" aria-pressed="false" type="button">
+        <span class="glyph">↖</span><span>选择</span><kbd>V</kbd>
+      </button>
+      <button class="tool" data-tool="place" aria-pressed="true" type="button">
+        <span class="glyph">+</span><span>放地点</span><kbd>P</kbd>
+      </button>
+      <button class="tool" data-tool="connect" aria-pressed="false" type="button">
+        <span class="glyph">／</span><span>连线</span><kbd>L</kbd>
+      </button>
+      <div class="rail-note">先放地点<br>再连线<br>不用先画底图</div>
+    </aside>
+
+    <section class="board-wrap">
+      <div id="board" class="board" data-tool="place" tabindex="0" aria-label="世界地图画布">
+        <div class="map-meta"><span id="boardCaption">世界图</span><span>无底图 · 先放地点</span></div>
+        <div id="emptyHint" class="empty-hint">点一下，放下第一个地点</div>
+        <svg id="routes" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="pins"></div>
+        <div class="compass">N</div>
+        <div id="boardHint" class="board-hint"><strong>放地点</strong>：点画布任意位置。</div>
+      </div>
+      <div class="preview-stub">
+        <small id="previewMeta">0 个地点 · 0 条路线</small>
+        <button id="previewBtn" class="primary-btn" type="button">公开预览</button>
+      </div>
+    </section>
+
+    <aside id="inspector" class="inspector hidden" aria-label="地点检查器">
+      <div class="inspector-head">
+        <h2>地点</h2>
+        <button id="closeInspector" class="close" type="button" aria-label="关闭">×</button>
+      </div>
+      <label class="field"><span>名称</span><input id="placeName" maxlength="40" autocomplete="off"></label>
+      <label class="field"><span>类型</span>
+        <select id="placeType">
+          <option value="town">城镇</option>
+          <option value="shop">店铺</option>
+          <option value="station">车站</option>
+          <option value="ruin">遗迹</option>
+          <option value="interior">室内</option>
+          <option value="other">其它</option>
+        </select>
+      </label>
+      <label class="field"><span>摘要</span><textarea id="placeSummary" maxlength="160" placeholder="一句话，让读者知道这里发生什么。"></textarea></label>
+      <div class="field"><span>读者可见性</span>
+        <div class="visibility-row">
+          <button data-visibility="reader" type="button">读者可见</button>
+          <button data-visibility="secret" type="button">秘密</button>
+        </div>
+      </div>
+      <p class="inspector-note">秘密地点只在作者视图出现；读者视图不会渲染它。原型不做权限校验。</p>
+      <button id="deletePlace" class="danger-btn" type="button">删除地点</button>
+    </aside>
+  </main>
+
+  <main id="readerView" class="reader-layout hidden">
+    <section class="reader-map-wrap">
+      <div class="reader-board">
+        <div class="map-meta"><span id="readerCaption">世界图</span><span>读者视图 · 只读</span></div>
+        <svg id="readerRoutes" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="readerPins"></div>
+        <div id="readerPlaceCard" class="reader-place-card hidden" aria-live="polite"></div>
+        <div class="compass">N</div>
+      </div>
+    </section>
+    <aside class="reader-aside">
+      <p class="eyebrow">公开世界</p>
+      <h1 id="readerTitle">交汇港</h1>
+      <p id="readerLogline" class="reader-logline"></p>
+      <div class="story-card">
+        <div class="kicker">从这里开始读</div>
+        <h2>雨夜来信</h2>
+        <p>你推开门，黄铜铃响了一声。柜台上放着一封没有寄件人的信。</p>
+        <div class="story-meta">
+          <span class="chip">主要人物 · 晏纱</span>
+          <span class="chip">约 3 分钟</span>
+        </div>
+        <button id="startStory" class="primary-btn" type="button">开始阅读</button>
+      </div>
+      <section class="reader-section">
+        <h2>地点</h2>
+        <ul id="readerPlaces" class="place-list"></ul>
+      </section>
+      <p class="reader-note">这是 Gate 0 低保真原型：地图、地点卡与故事入口用于测试理解，不代表最终视觉。</p>
+    </aside>
+  </main>
+</div>
+
+<dialog id="onboarding">
+  <form id="onboardingForm" class="dialog-body">
+    <h2>先给世界起个名字</h2>
+    <p>不用先想完设定。名字、第一张图、三个地点，就够开始。</p>
+    <label class="field"><span>世界名称</span><input id="onboardingTitle" aria-label="新世界名称" maxlength="40" placeholder="交汇港" autocomplete="off" required></label>
+    <div class="dialog-actions">
+      <button id="useDemo" class="ghost-btn" type="button">用示例世界试试</button>
+      <button class="primary-btn" type="submit">开始搭第一张图</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="facilitator">
+  <div class="dialog-body">
+    <h2>Gate 0 原型测试</h2>
+    <p>这是低保真原型，不是产品功能。目标不是评价视觉，而是验证两个任务能不能被说清楚。测试者操作前，请先重置原型。</p>
+    <div class="task">
+      <h3>作者：5 分钟第一张世界图</h3>
+      <ol>
+        <li>给世界起名，进入空白地图。</li>
+        <li>放 3 个地点，并改名。</li>
+        <li>把其中 2 个地点连起来。</li>
+        <li>把 1 个地点设为「秘密」，再点「公开预览」。</li>
+      </ol>
+      <p class="observe">观察：第一个动作是什么？是否找到连线？秘密地点在读者视图是否消失？是否理解「世界 / 地图 / 地点」的关系？</p>
+      <button class="ghost-btn" data-start-task="author" type="button">开始作者计时</button>
+    </div>
+    <div class="task">
+      <h3>读者：30 秒读懂公开世界</h3>
+      <ol>
+        <li>切到读者视图，只看 30 秒。</li>
+        <li>回答：这是哪？谁在这里？从哪开始读？</li>
+      </ol>
+      <p class="observe">观察：第一眼落在哪？能否找到故事入口？秘密地点是否完全不出现？</p>
+      <button class="ghost-btn" data-start-task="reader" type="button">开始读者计时</button>
+    </div>
+    <div class="task">
+      <h3>记录与观察</h3>
+      <div id="sessionMetrics" class="session-metrics">还没有操作记录。</div>
+      <div class="check-row">
+        <label><input type="checkbox" data-check="where"> 读者能说出这是哪</label>
+        <label><input type="checkbox" data-check="who"> 读者能说出谁在这里</label>
+        <label><input type="checkbox" data-check="start"> 读者能找到故事入口</label>
+      </div>
+      <textarea id="sessionNotes" class="session-notes" placeholder="观察笔记：第一个动作、卡在哪里、原话、是否误解作者/读者切换。"></textarea>
+      <details class="event-details">
+        <summary>事件流水 <span id="eventCount"></span></summary>
+        <div id="eventLog" class="event-list"></div>
+      </details>
+    </div>
+    <p id="lastRun" class="last-run"></p>
+    <div class="dialog-actions">
+      <button id="copySession" class="ghost-btn" type="button">复制记录</button>
+      <button id="resetPrototype" class="danger-btn" type="button">重置原型</button>
+      <button id="closeFacilitator" class="primary-btn" type="button">关闭</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "axiforge.gate0.world.v1";
+  const SESSION_KEY = "axiforge.gate0.session.v1";
+  const EVENT_LABELS = {
+    world_start: "建世界",
+    world_demo: "示例世界",
+    place_add: "放地点",
+    place_rename: "改地点名",
+    place_type: "改类型",
+    place_delete: "删地点",
+    route_add: "连路线",
+    visibility: "改可见性",
+    preview: "公开预览",
+    story_start: "开始阅读",
+    task_start: "开始计时",
+    task_stop: "停止计时",
+    mode: "切换视图",
+  };
+  const PLACE_TYPES = {
+    town: "城镇", shop: "店铺", station: "车站", ruin: "遗迹", interior: "室内", other: "其它",
+  };
+
+  const board = document.getElementById("board");
+  const pinsEl = document.getElementById("pins");
+  const routesEl = document.getElementById("routes");
+  const readerPinsEl = document.getElementById("readerPins");
+  const readerRoutesEl = document.getElementById("readerRoutes");
+  const authorView = document.getElementById("authorView");
+  const readerView = document.getElementById("readerView");
+  const inspector = document.getElementById("inspector");
+  const titleInput = document.getElementById("worldTitleInput");
+  const emptyHint = document.getElementById("emptyHint");
+  const boardHint = document.getElementById("boardHint");
+  const previewMeta = document.getElementById("previewMeta");
+  const readerPlaceCard = document.getElementById("readerPlaceCard");
+  const timerBadge = document.getElementById("timerBadge");
+  const facilitatorDialog = document.getElementById("facilitator");
+  const onboardingDialog = document.getElementById("onboarding");
+
+  let state = loadState();
+  let session = loadSession();
+  let mode = new URLSearchParams(location.search).get("mode") === "reader" ? "reader" : "author";
+  let tool = "place";
+  let selectedId = null;
+  let connectFrom = null;
+  let readerSelectedId = null;
+  let timer = null;
+  let timerTask = null;
+  let timerStartedAt = 0;
+  let lastRun = "";
+
+  function demoWorld() {
+    return {
+      title: "交汇港",
+      logline: "一座会移动的港。所有失物都会在雨夜回到这里。",
+      places: [
+        { id: "p1", name: "回声修复店", type: "shop", summary: "门边挂着黄铜铃，柜台后面总有没修好的旧物。", x: 35, y: 58, visibility: "reader" },
+        { id: "p2", name: "旧灯塔", type: "ruin", summary: "雾里只剩一盏灯，守灯人从不回答名字。", x: 73, y: 26, visibility: "reader" },
+        { id: "p3", name: "潮汐车站", type: "station", summary: "末班车从不报站，但总有人在下车。", x: 58, y: 78, visibility: "reader" },
+        { id: "p4", name: "地下书库", type: "interior", summary: "入口在钟表铺后面，只在退潮时打开。", x: 22, y: 32, visibility: "secret" },
+      ],
+      routes: [
+        { from: "p1", to: "p2" },
+        { from: "p1", to: "p3" },
+        { from: "p3", to: "p4" },
+      ],
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveState() {
+    try {
+      if (state) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      else localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* 原型不需要为隐私模式做兜底 */
+    }
+  }
+
+  function freshSession() {
+    return {
+      startedAt: Date.now(),
+      events: [],
+      notes: "",
+      checks: { where: false, who: false, start: false },
+    };
+  }
+
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return freshSession();
+      const parsed = JSON.parse(raw);
+      return {
+        startedAt: Number(parsed.startedAt) || Date.now(),
+        events: Array.isArray(parsed.events) ? parsed.events : [],
+        notes: typeof parsed.notes === "string" ? parsed.notes : "",
+        checks: {
+          where: Boolean(parsed.checks?.where),
+          who: Boolean(parsed.checks?.who),
+          start: Boolean(parsed.checks?.start),
+        },
+      };
+    } catch {
+      return freshSession();
+    }
+  }
+
+  function saveSession() {
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    } catch {
+      /* noop */
+    }
+  }
+
+  function logEvent(type, detail = "") {
+    const at = Math.max(0, Math.round((Date.now() - session.startedAt) / 1000));
+    session.events.push({ at, type, detail: String(detail).slice(0, 180) });
+    if (session.events.length > 240) session.events.shift();
+    saveSession();
+    if (facilitatorDialog.open) renderSessionPanel();
+  }
+
+  function currentWorld() {
+    return state || demoWorld();
+  }
+
+  function esc(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[char]));
+  }
+
+  function clampPercent(value) {
+    return Math.min(97, Math.max(3, Math.round(value * 10) / 10));
+  }
+
+  function worldCaption(world) {
+    return `${world.title || "未命名世界"} · 世界图`;
+  }
+
+  function setMode(next) {
+    mode = next;
+    document.body.dataset.mode = next;
+    authorView.classList.toggle("hidden", next !== "author");
+    readerView.classList.toggle("hidden", next !== "reader");
+    document.getElementById("authorTab").setAttribute("aria-selected", String(next === "author"));
+    document.getElementById("readerTab").setAttribute("aria-selected", String(next === "reader"));
+    if (next === "reader" && timer && timerTask === "author") stopTimer("已切到预览");
+    render();
+  }
+
+  function setTool(next) {
+    tool = next;
+    connectFrom = null;
+    board.dataset.tool = next;
+    for (const button of document.querySelectorAll(".tool")) {
+      button.setAttribute("aria-pressed", String(button.dataset.tool === next));
+    }
+    renderAuthorMap();
+    renderHint();
+  }
+
+  function render() {
+    document.body.dataset.mode = mode;
+    if (state) {
+      titleInput.value = state.title;
+      titleInput.placeholder = "未命名世界";
+    } else {
+      titleInput.value = "";
+    }
+    renderAuthorMap();
+    renderInspector();
+    renderReader();
+    renderTimer();
+  }
+
+  function renderAuthorMap() {
+    const world = state;
+    pinsEl.innerHTML = "";
+    routesEl.innerHTML = "";
+    if (!world) {
+      emptyHint.classList.remove("hidden");
+      previewMeta.textContent = "0 个地点 · 0 条路线";
+      boardCaption.textContent = "世界图";
+      renderHint();
+      return;
+    }
+    boardCaption.textContent = worldCaption(world);
+    emptyHint.classList.toggle("hidden", world.places.length > 0);
+    previewMeta.textContent = `${world.places.length} 个地点 · ${world.routes.length} 条路线`;
+
+    const byId = new Map(world.places.map((place) => [place.id, place]));
+    for (const route of world.routes) {
+      const from = byId.get(route.from);
+      const to = byId.get(route.to);
+      if (!from || !to) continue;
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", String(from.x * 10));
+      line.setAttribute("y1", String(from.y * 10));
+      line.setAttribute("x2", String(to.x * 10));
+      line.setAttribute("y2", String(to.y * 10));
+      line.setAttribute("stroke", "currentColor");
+      line.setAttribute("stroke-width", "1.4");
+      line.setAttribute("vector-effect", "non-scaling-stroke");
+      line.setAttribute("opacity", "0.5");
+      routesEl.appendChild(line);
+    }
+
+    for (const place of world.places) {
+      const pin = document.createElement("div");
+      pin.className = "pin";
+      pin.dataset.id = place.id;
+      pin.style.left = `${place.x}%`;
+      pin.style.top = `${place.y}%`;
+      if (place.id === selectedId) pin.classList.add("selected");
+      if (place.id === connectFrom) pin.classList.add("connecting");
+      if (place.visibility === "secret") pin.classList.add("secret");
+      pin.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="label">${esc(place.name)}</span>`;
+      pinsEl.appendChild(pin);
+    }
+    renderHint();
+  }
+
+  function renderHint() {
+    if (!state) {
+      boardHint.innerHTML = "<strong>放地点</strong>：先给世界起名，再点画布任意位置。";
+      return;
+    }
+    const placeCount = state.places.length;
+    const routeCount = state.routes.length;
+    if (tool === "connect") {
+      if (connectFrom) {
+        boardHint.innerHTML = "<strong>再点一个地点</strong>，完成这条路线；点空白处取消。";
+      } else if (placeCount >= 3 && routeCount >= 2) {
+        boardHint.innerHTML = "<strong>可以公开预览了</strong>；也可以继续连线。";
+      } else {
+        boardHint.innerHTML = "<strong>连线</strong>：点一个地点，再点另一个。";
+      }
+      return;
+    }
+    if (tool === "select") {
+      boardHint.innerHTML = "<strong>选择</strong>：点地点查看和编辑；点空白处取消选择。";
+      return;
+    }
+    if (placeCount === 0) boardHint.innerHTML = "<strong>放地点</strong>：点画布任意位置。";
+    else if (placeCount === 1) boardHint.innerHTML = "<strong>再放一个地点</strong>，然后把它们连起来。";
+    else if (routeCount === 0) boardHint.innerHTML = "<strong>试试「连线」</strong>：把两个地点连起来。";
+    else if (placeCount < 3) boardHint.innerHTML = "<strong>继续放地点</strong>；三个地点就能公开预览。";
+    else boardHint.innerHTML = "<strong>可以公开预览了</strong>；也可以继续添加地点或连线。";
+  }
+
+  function renderInspector() {
+    const place = state?.places.find((item) => item.id === selectedId) || null;
+    const open = Boolean(place);
+    inspector.classList.toggle("hidden", !open);
+    authorView.classList.toggle("inspecting", open);
+    if (!place) return;
+    document.getElementById("placeName").value = place.name;
+    document.getElementById("placeType").value = place.type;
+    document.getElementById("placeSummary").value = place.summary;
+    for (const button of document.querySelectorAll("[data-visibility]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.visibility === place.visibility));
+    }
+  }
+
+  function renderReader() {
+    const world = currentWorld();
+    document.getElementById("readerTitle").textContent = world.title || "未命名世界";
+    document.getElementById("readerLogline").textContent = world.logline || "";
+    document.getElementById("readerCaption").textContent = worldCaption(world);
+    readerPinsEl.innerHTML = "";
+    readerRoutesEl.innerHTML = "";
+    const visible = world.places.filter((place) => place.visibility !== "secret");
+    const visibleIds = new Set(visible.map((place) => place.id));
+    const byId = new Map(visible.map((place) => [place.id, place]));
+    for (const route of world.routes) {
+      if (!visibleIds.has(route.from) || !visibleIds.has(route.to)) continue;
+      const from = byId.get(route.from);
+      const to = byId.get(route.to);
+      if (!from || !to) continue;
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", String(from.x * 10));
+      line.setAttribute("y1", String(from.y * 10));
+      line.setAttribute("x2", String(to.x * 10));
+      line.setAttribute("y2", String(to.y * 10));
+      line.setAttribute("stroke", "currentColor");
+      line.setAttribute("stroke-width", "1.4");
+      line.setAttribute("vector-effect", "non-scaling-stroke");
+      line.setAttribute("opacity", "0.5");
+      readerRoutesEl.appendChild(line);
+    }
+    for (const place of visible) {
+      const pin = document.createElement("div");
+      pin.className = "pin";
+      pin.dataset.id = place.id;
+      pin.style.left = `${place.x}%`;
+      pin.style.top = `${place.y}%`;
+      if (place.id === readerSelectedId) pin.classList.add("selected");
+      pin.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="label">${esc(place.name)}</span>`;
+      readerPinsEl.appendChild(pin);
+    }
+    const list = document.getElementById("readerPlaces");
+    list.innerHTML = visible.map((place) => `
+      <li><button type="button" data-reader-place="${esc(place.id)}">
+        <strong>${esc(place.name)}</strong><small>${esc(PLACE_TYPES[place.type] || "地点")}</small>
+      </button></li>`).join("");
+    renderReaderCard(visible);
+  }
+
+  function renderReaderCard(visible) {
+    const place = visible.find((item) => item.id === readerSelectedId);
+    if (!place) {
+      readerPlaceCard.classList.add("hidden");
+      readerPlaceCard.innerHTML = "";
+      return;
+    }
+    readerPlaceCard.classList.remove("hidden");
+    readerPlaceCard.innerHTML = `
+      <button class="close" type="button" aria-label="关闭地点卡">×</button>
+      <div class="kicker">${esc(PLACE_TYPES[place.type] || "地点").toUpperCase()}</div>
+      <h3>${esc(place.name)}</h3>
+      <p>${esc(place.summary || "这里还没有摘要。")}</p>`;
+  }
+
+  function selectReaderPlace(id) {
+    readerSelectedId = id;
+    renderReader();
+  }
+
+  function addPlace(xPercent, yPercent) {
+    if (!state) return;
+    const place = {
+      id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      name: `地点 ${state.places.length + 1}`,
+      type: "other",
+      summary: "",
+      x: clampPercent(xPercent),
+      y: clampPercent(yPercent),
+      visibility: "reader",
+    };
+    state.places.push(place);
+    selectedId = place.id;
+    connectFrom = null;
+    saveState();
+    logEvent("place_add", place.name);
+    render();
+    requestAnimationFrame(() => {
+      const input = document.getElementById("placeName");
+      input.focus();
+      input.select();
+    });
+  }
+
+  function deleteSelected() {
+    if (!state || !selectedId) return;
+    const removed = state.places.find((place) => place.id === selectedId);
+    state.places = state.places.filter((place) => place.id !== selectedId);
+    state.routes = state.routes.filter((route) => route.from !== selectedId && route.to !== selectedId);
+    selectedId = null;
+    connectFrom = null;
+    saveState();
+    logEvent("place_delete", removed?.name || "");
+    render();
+  }
+
+  function connectTo(id) {
+    if (!state) return;
+    if (!connectFrom) {
+      connectFrom = id;
+      renderAuthorMap();
+      renderHint();
+      return;
+    }
+    if (connectFrom === id) {
+      connectFrom = null;
+      renderAuthorMap();
+      renderHint();
+      return;
+    }
+    const exists = state.routes.some((route) =>
+      (route.from === connectFrom && route.to === id) ||
+      (route.from === id && route.to === connectFrom));
+    if (!exists) {
+      state.routes.push({ from: connectFrom, to: id });
+      saveState();
+      const from = state.places.find((place) => place.id === connectFrom);
+      const to = state.places.find((place) => place.id === id);
+      logEvent("route_add", `${from?.name || "?"} → ${to?.name || "?"}`);
+    }
+    connectFrom = null;
+    render();
+  }
+
+  function openPreview() {
+    if (!state) return;
+    logEvent("preview");
+    stopTimer("作者任务已预览");
+    setMode("reader");
+  }
+
+  function showToast(text) {
+    const toast = document.getElementById("toast");
+    toast.textContent = text;
+    toast.classList.add("show");
+    clearTimeout(showToast.handle);
+    showToast.handle = setTimeout(() => toast.classList.remove("show"), 2400);
+  }
+
+  function renderTimer() {
+    if (!timer) {
+      timerBadge.classList.add("hidden");
+      return;
+    }
+    const seconds = Math.max(0, Math.floor((Date.now() - timerStartedAt) / 1000));
+    timerBadge.textContent = `${timerTask === "reader" ? "读者" : "作者"}计时 ${formatSeconds(seconds)} · 点击停止`;
+    timerBadge.classList.remove("hidden");
+  }
+
+  function formatSeconds(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    return `${String(mins).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
+  }
+
+  function renderSessionPanel() {
+    const events = session.events;
+    const authorStarts = events.filter((event) => event.type === "task_start" && event.detail === "作者任务");
+    const authorStart = authorStarts[authorStarts.length - 1];
+    const scope = authorStart ? events.filter((event) => event.at >= authorStart.at) : events;
+    const base = authorStart ? authorStart.at : 0;
+    const places = scope.filter((event) => event.type === "place_add");
+    const routes = scope.filter((event) => event.type === "route_add");
+    const preview = scope.find((event) => event.type === "preview");
+    const bits = [];
+    if (places[0]) bits.push(`首个地点 ${formatSeconds(Math.max(0, places[0].at - base))}`);
+    if (places[2]) bits.push(`第三个地点 ${formatSeconds(Math.max(0, places[2].at - base))}`);
+    if (routes[0]) bits.push(`首条路线 ${formatSeconds(Math.max(0, routes[0].at - base))}`);
+    if (preview) bits.push(`公开预览 ${formatSeconds(Math.max(0, preview.at - base))}`);
+    document.getElementById("sessionMetrics").textContent = bits.length
+      ? `${authorStart ? "任务内 · " : ""}${bits.join(" · ")}`
+      : session.events.length
+        ? `已记录 ${session.events.length} 个事件；完成关键步骤后显示时间。`
+        : "还没有操作记录。";
+    for (const checkbox of document.querySelectorAll("[data-check]")) {
+      checkbox.checked = Boolean(session.checks[checkbox.dataset.check]);
+    }
+    const notes = document.getElementById("sessionNotes");
+    if (document.activeElement !== notes) notes.value = session.notes;
+    const list = document.getElementById("eventLog");
+    document.getElementById("eventCount").textContent = events.length ? `(${events.length})` : "";
+    list.innerHTML = events.length
+      ? events.slice(-40).map((event) => (
+        `<div><span class="event-time">${formatSeconds(event.at)}</span>${esc(EVENT_LABELS[event.type] || event.type)}${event.detail ? ` · ${esc(event.detail)}` : ""}</div>`
+      )).join("")
+      : '<div class="empty">开始测试后，这里会出现操作记录。</div>';
+  }
+
+  function buildSessionReport() {
+    const world = currentWorld();
+    const checks = session.checks;
+    const lines = [
+      "# Axiforge Gate 0 记录",
+      "",
+      `世界：${world.title || "未命名世界"}`,
+      `地点 ${world.places.length} · 路线 ${world.routes.length}`,
+      lastRun ? `计时：${lastRun}` : "",
+      `读者三问：这是哪 ${checks.where ? "是" : "否"} / 谁在这里 ${checks.who ? "是" : "否"} / 从哪开始读 ${checks.start ? "是" : "否"}`,
+      session.notes ? `观察笔记：${session.notes}` : "",
+      "",
+      "事件：",
+      ...session.events.map((event) => (
+        `${formatSeconds(event.at)} ${EVENT_LABELS[event.type] || event.type}${event.detail ? ` · ${event.detail}` : ""}`
+      )),
+    ];
+    return lines.filter((line) => line !== "").join("\n");
+  }
+
+  async function copySessionReport() {
+    const text = buildSessionReport();
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("本次记录已复制。");
+    } catch {
+      window.prompt("复制记录", text);
+    }
+  }
+
+  function startTimer(task) {
+    stopTimer("");
+    facilitatorDialog.close();
+    if (task === "author" && mode !== "author") setMode("author");
+    if (task === "reader" && mode !== "reader") setMode("reader");
+    timerTask = task;
+    timerStartedAt = Date.now();
+    timer = setInterval(renderTimer, 500);
+    renderTimer();
+    logEvent("task_start", task === "reader" ? "读者任务" : "作者任务");
+  }
+
+  function stopTimer(note) {
+    if (!timer) return;
+    const seconds = Math.floor((Date.now() - timerStartedAt) / 1000);
+    const label = timerTask === "reader" ? "读者任务" : "作者任务";
+    lastRun = `${label}：${formatSeconds(seconds)}${note ? ` · ${note}` : ""}`;
+    document.getElementById("lastRun").textContent = lastRun;
+    logEvent("task_stop", `${label} ${formatSeconds(seconds)}${note ? ` · ${note}` : ""}`);
+    clearInterval(timer);
+    timer = null;
+    timerTask = null;
+    timerBadge.classList.add("hidden");
+  }
+
+  function chooseWorld(world) {
+    state = world;
+    saveState();
+    selectedId = null;
+    connectFrom = null;
+    setTool("place");
+    render();
+  }
+
+  document.addEventListener("click", (event) => {
+    const toolButton = event.target.closest(".tool");
+    if (toolButton) {
+      setTool(toolButton.dataset.tool);
+      return;
+    }
+    const visibilityButton = event.target.closest("[data-visibility]");
+    if (visibilityButton && selectedId && state) {
+      const place = state.places.find((item) => item.id === selectedId);
+      if (place) {
+        place.visibility = visibilityButton.dataset.visibility;
+        saveState();
+        logEvent("visibility", `${place.name}:${place.visibility === "secret" ? "秘密" : "读者可见"}`);
+        renderAuthorMap();
+        renderInspector();
+      }
+      return;
+    }
+    const readerPlace = event.target.closest("[data-reader-place]");
+    if (readerPlace) {
+      selectReaderPlace(readerPlace.dataset.readerPlace);
+      return;
+    }
+    if (event.target.closest("#readerPlaceCard .close")) {
+      readerSelectedId = null;
+      renderReader();
+      return;
+    }
+    const pin = event.target.closest("#pins .pin");
+    if (pin) {
+      event.stopPropagation();
+      if (tool === "connect") connectTo(pin.dataset.id);
+      else {
+        selectedId = pin.dataset.id;
+        render();
+      }
+      return;
+    }
+    const readerPin = event.target.closest("#readerPins .pin");
+    if (readerPin) {
+      selectReaderPlace(readerPin.dataset.id);
+      return;
+    }
+    const startTask = event.target.closest("[data-start-task]");
+    if (startTask) {
+      startTimer(startTask.dataset.startTask);
+      return;
+    }
+  });
+
+  board.addEventListener("click", (event) => {
+    if (mode !== "author") return;
+    if (event.target.closest(".pin")) return;
+    if (!state) return;
+    const rect = board.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+    if (tool === "place") addPlace(x, y);
+    else if (tool === "select") {
+      selectedId = null;
+      render();
+    } else {
+      connectFrom = null;
+      renderAuthorMap();
+      renderHint();
+    }
+  });
+
+  document.getElementById("authorTab").addEventListener("click", () => {
+    setMode("author");
+    logEvent("mode", "作者视图");
+  });
+  document.getElementById("readerTab").addEventListener("click", () => {
+    setMode("reader");
+    logEvent("mode", "读者视图");
+  });
+  document.getElementById("previewBtn").addEventListener("click", openPreview);
+  document.getElementById("closeInspector").addEventListener("click", () => {
+    selectedId = null;
+    render();
+  });
+  document.getElementById("deletePlace").addEventListener("click", deleteSelected);
+  document.getElementById("placeName").addEventListener("input", (event) => {
+    const place = state?.places.find((item) => item.id === selectedId);
+    if (!place) return;
+    place.name = event.target.value;
+    saveState();
+    renderAuthorMap();
+  });
+  document.getElementById("placeName").addEventListener("change", (event) => {
+    logEvent("place_rename", event.target.value);
+  });
+  document.getElementById("placeType").addEventListener("change", (event) => {
+    const place = state?.places.find((item) => item.id === selectedId);
+    if (!place) return;
+    place.type = event.target.value;
+    saveState();
+    logEvent("place_type", `${place.name}:${PLACE_TYPES[place.type] || place.type}`);
+  });
+  document.getElementById("placeSummary").addEventListener("input", (event) => {
+    const place = state?.places.find((item) => item.id === selectedId);
+    if (!place) return;
+    place.summary = event.target.value;
+    saveState();
+  });
+  titleInput.addEventListener("input", (event) => {
+    if (!state) return;
+    state.title = event.target.value;
+    saveState();
+    renderAuthorMap();
+    renderReader();
+  });
+  document.getElementById("startStory").addEventListener("click", () => {
+    logEvent("story_start", "雨夜来信");
+    stopTimer("读者已找到入口");
+    showToast("原型：这里会进入《雨夜来信》第一拍。");
+  });
+  timerBadge.addEventListener("click", () => stopTimer("手动停止"));
+  document.getElementById("facilitatorBtn").addEventListener("click", () => {
+    document.getElementById("lastRun").textContent = lastRun;
+    renderSessionPanel();
+    facilitatorDialog.showModal();
+  });
+  document.getElementById("closeFacilitator").addEventListener("click", () => facilitatorDialog.close());
+  document.getElementById("copySession").addEventListener("click", copySessionReport);
+  document.getElementById("resetPrototype").addEventListener("click", () => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(SESSION_KEY);
+    } catch { /* noop */ }
+    location.reload();
+  });
+  for (const checkbox of document.querySelectorAll("[data-check]")) {
+    checkbox.addEventListener("change", (event) => {
+      session.checks[event.target.dataset.check] = event.target.checked;
+      saveSession();
+    });
+  }
+  document.getElementById("sessionNotes").addEventListener("input", (event) => {
+    session.notes = event.target.value;
+    saveSession();
+  });
+
+  document.getElementById("onboardingForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const title = document.getElementById("onboardingTitle").value.trim() || "未命名世界";
+    chooseWorld({
+      title,
+      logline: "一个还在长出来的世界。",
+      places: [],
+      routes: [],
+    });
+    logEvent("world_start", title);
+    onboardingDialog.close();
+  });
+  document.getElementById("useDemo").addEventListener("click", () => {
+    chooseWorld(demoWorld());
+    logEvent("world_demo", "交汇港");
+    onboardingDialog.close();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.target.matches("input, textarea, select")) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === "v") setTool("select");
+    else if (key === "p") setTool("place");
+    else if (key === "l") setTool("connect");
+    else if (key === "escape") {
+      selectedId = null;
+      connectFrom = null;
+      readerSelectedId = null;
+      render();
+    }
+  });
+
+  if (!state) {
+    if (mode === "reader") {
+      state = demoWorld();
+      saveState();
+    } else {
+      onboardingDialog.showModal();
+      onboardingDialog.addEventListener("cancel", (event) => event.preventDefault());
+    }
+  }
+  setTool("place");
+  setMode(mode);
+})();
+</script>
+</body>
+</html>

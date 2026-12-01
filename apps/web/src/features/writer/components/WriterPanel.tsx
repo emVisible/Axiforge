@@ -2,10 +2,21 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { parseAxs } from "@axiforge/axs";
 import { Button } from "@/shared/components/ui";
+import { Package, Search } from "lucide-react";
 import { routes } from "@/shared/lib/routes";
 import { ASSET_CATALOG } from "@/shared/storage/assetCatalog";
+import { EVERYDAY_CHOICES, EVERYDAY_CONTEXT } from "@/shared/lib/everydayAxs";
 import AxsCodeEditor from "./AxsCodeEditor";
+import WriterAssetPicker from "./WriterAssetPicker";
+import WriterChapterField from "./WriterChapterField";
+import WriterConditionCard from "./WriterConditionCard";
+import WriterFindReplace from "./WriterFindReplace";
+import WriterOutline from "./WriterOutline";
 import { AXS_SNIPPETS, choiceSnippet, explainDiagnostic } from "../lib/axsGuidance";
+import { setBeatChapter, setBeatCondition } from "../lib/beatConditions";
+import { diagnosticFix } from "../lib/diagnosticFixes";
+import { moveBeat } from "../lib/outline";
+import { relationSourceDiagnostics } from "@/features/studio/relation/relationSourceDiagnostics";
 
 interface WriterPanelProps {
   source: string;
@@ -18,6 +29,7 @@ interface WriterPanelProps {
   scrollToLine?: number | null;
   onBeatSelect?: (beat: { id: string; line: number; title: string }) => void;
   onOpenInFlow?: (nodeId: string) => void;
+  relationDimensions?: readonly string[];
 }
 
 /** 目录 id 进补全：@bg / @ambience 直接写 id，由运行时解析成路径 */
@@ -55,6 +67,7 @@ export default function WriterPanel({
   scrollToLine,
   onBeatSelect,
   onOpenInFlow,
+  relationDimensions,
 }: WriterPanelProps) {
   const [cursorLine, setCursorLine] = useState(1);
   const [jump, setJump] = useState<{ line: number; seq: number } | null>(null);
@@ -62,13 +75,30 @@ export default function WriterPanel({
     text: string;
     seq: number;
   } | null>(null);
+  const [assetOpen, setAssetOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [beatQuery, setBeatQuery] = useState("");
 
-  const parsed = useMemo(() => parseAxs(source, { roles }), [source, roles]);
+  const parsed = useMemo(
+    () => parseAxs(source, { roles, everyday: EVERYDAY_CONTEXT }),
+    [source, roles],
+  );
+  const diagnostics = useMemo(
+    () => [
+      ...parsed.diagnostics,
+      ...relationSourceDiagnostics(parsed, relationDimensions),
+    ],
+    [parsed, relationDimensions],
+  );
   const beatTitles = useMemo(
     () => [...new Set(parsed.beats.map((beat) => beat.title))],
     [parsed.beats],
   );
-  const errorCount = parsed.diagnostics.filter((d) => d.severity === "error").length;
+  const everydayChoices = useMemo(
+    () => ({ ...EVERYDAY_CHOICES, roles: roleNames }),
+    [roleNames],
+  );
+  const errorCount = diagnostics.filter((d) => d.severity === "error").length;
 
   const lines = source.split(/\r?\n/);
   const lineCount = Math.max(lines.length, 1);
@@ -102,11 +132,11 @@ export default function WriterPanel({
           <span>{parsed.beats.length} 个 Beat</span>
           <span>·</span>
           <span>{parsed.edges.length} 条边</span>
-          {parsed.diagnostics.length > 0 && (
+          {diagnostics.length > 0 && (
             <>
               <span>·</span>
               <span className={errorCount ? "text-red-500" : "text-amber-600"}>
-                {errorCount ? `${errorCount} 个错误` : `${parsed.diagnostics.length} 条提示`}
+                {errorCount ? `${errorCount} 个错误` : `${diagnostics.length} 条提示`}
               </span>
             </>
           )}
@@ -126,19 +156,28 @@ export default function WriterPanel({
           >
             AXS 语法
           </Link>
-          <Button
-            size="sm"
-            variant="ghost"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => insertAtCursor(AXS_SNIPPETS[0]!.text())}
-          >
-            + Beat
+          <Button size="sm" variant="ghost" onClick={() => setFindOpen((open) => !open)}>
+            <Search className="mr-1 h-3.5 w-3.5" />
+            查找
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setAssetOpen(true)}>
+            <Package className="mr-1 h-3.5 w-3.5" />
+            素材
           </Button>
           <Button size="md" onClick={onSave} loading={saving} disabled={saving}>
             {saving ? "保存中..." : "保存剧本"}
           </Button>
         </div>
       </div>
+
+      {findOpen && (
+        <WriterFindReplace
+          source={source}
+          onChange={onChange}
+          onJump={jumpToLine}
+          onClose={() => setFindOpen(false)}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 gap-3">
         <div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-surface px-2 shadow-sm">
@@ -148,10 +187,11 @@ export default function WriterPanel({
             onCursorLine={setCursorLine}
             scrollToLine={jump?.line ?? scrollToLine ?? null}
             scrollNonce={jump?.seq ?? 0}
-            diagnostics={parsed.diagnostics}
+            diagnostics={diagnostics}
             roleNames={roleNames}
             directives={DIRECTIVE_HINTS}
             assetRefs={ASSET_REFS}
+            everydayChoices={everydayChoices}
             beatTitles={beatTitles}
             insertRequest={insertRequest}
             placeholder={`# 开始 @stage(默认舞台)\n@bg room\n角色名: 台词\n> 选项一 -> 下一幕`}
@@ -187,44 +227,36 @@ export default function WriterPanel({
           </section>
 
           {parsed.beats.length > 0 && (
-            <section className="rounded-xl border border-border bg-surface p-3 shadow-sm">
-              <h3 className="mb-2 text-xs font-medium text-ink-muted">桥段</h3>
-              <ul className="space-y-1">
-                {parsed.beats.map((beat) => (
-                  <li key={beat.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onBeatSelect?.({
-                          id: beat.id,
-                          line: beat.line,
-                          title: beat.title,
-                        });
-                        jumpToLine(beat.line);
-                      }}
-                      className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-xs ${
-                        activeBeat?.id === beat.id
-                          ? "bg-brand/10 font-medium text-brand"
-                          : "text-ink-muted hover:bg-canvas"
-                      }`}
-                      title={`L${beat.line} ${beat.title}`}
-                    >
-                      L{beat.line} {beat.title}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {onOpenInFlow && activeBeat && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="mt-2 w-full text-xs"
-                  onClick={() => onOpenInFlow(activeBeat.id)}
-                >
-                  在画布中定位
-                </Button>
-              )}
-            </section>
+            <WriterOutline
+              beats={parsed.beats}
+              activeBeat={activeBeat}
+              query={beatQuery}
+              onQueryChange={setBeatQuery}
+              onJump={(beat) => {
+                onBeatSelect?.({
+                  id: beat.id,
+                  line: beat.line,
+                  title: beat.title,
+                });
+                jumpToLine(beat.line);
+              }}
+              onMove={(index, direction) => onChange(moveBeat(source, index, direction))}
+              onOpenInFlow={onOpenInFlow}
+            />
+          )}
+
+          {activeBeat && (
+            <WriterChapterField
+              beat={activeBeat}
+              onChange={(chapter) => onChange(setBeatChapter(source, activeBeat, chapter))}
+            />
+          )}
+
+          {activeBeat && (
+            <WriterConditionCard
+              beat={activeBeat}
+              onApply={(condition) => onChange(setBeatCondition(source, activeBeat, condition))}
+            />
           )}
 
           <section className="rounded-xl border border-border bg-surface p-3 shadow-sm">
@@ -265,13 +297,13 @@ export default function WriterPanel({
             </div>
           </section>
 
-          {parsed.diagnostics.length > 0 && (
+          {diagnostics.length > 0 && (
             <section className="rounded-xl border border-amber-100 bg-amber-50/50 p-3">
               <h3 className="mb-2 text-xs font-medium text-amber-800">
                 诊断 · 点击跳转
               </h3>
               <ul className="space-y-2">
-                {parsed.diagnostics.map((d, i) => (
+                {diagnostics.map((d, i) => (
                   <li key={`${d.line}-${i}`}>
                     <button
                       type="button"
@@ -292,6 +324,18 @@ export default function WriterPanel({
                         {explainDiagnostic(d.message).hint}
                       </span>
                     </button>
+                    {(() => {
+                      const fix = diagnosticFix(source, d);
+                      return fix ? (
+                        <button
+                          type="button"
+                          onClick={() => onChange(fix.next)}
+                          className="mt-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-2xs text-amber-800 hover:bg-amber-100"
+                        >
+                          修复：{fix.label}
+                        </button>
+                      ) : null;
+                    })()}
                   </li>
                 ))}
               </ul>
@@ -299,6 +343,12 @@ export default function WriterPanel({
           )}
         </aside>
       </div>
+
+      <WriterAssetPicker
+        open={assetOpen}
+        onClose={() => setAssetOpen(false)}
+        onInsert={insertAtCursor}
+      />
     </div>
   );
 }

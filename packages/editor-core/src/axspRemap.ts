@@ -58,6 +58,87 @@ export function remapCharacterIds(
       narrativeData: walk(n.narrativeData) as Record<string, unknown>,
     })),
     roles: project.roles.map((r) => ({ ...r, characterRefId: idOf(r.characterRefId) })),
+    relations: project.relations
+      ? {
+          ...project.relations,
+          pairs: project.relations.pairs.map((pair) => {
+            const from = idOf(pair.from);
+            const to = idOf(pair.to);
+            return { ...pair, id: `${from}.${to}`, from, to };
+          }),
+        }
+      : project.relations,
+    world: project.world
+      ? {
+          ...project.world,
+          places: project.world.places.map((place) => ({
+            ...place,
+            characterRefs: place.characterRefs.map(idOf),
+            unlockCondition: walk(place.unlockCondition) as typeof place.unlockCondition,
+          })),
+        }
+      : project.world,
+    manuscript: project.manuscript
+      ? {
+          ...project.manuscript,
+          chapters: project.manuscript.chapters.map((chapter) => ({
+            ...chapter,
+            ...(chapter.refs
+              ? {
+                  refs: chapter.refs.map((ref) =>
+                    ref.kind === "character"
+                      ? { ...ref, id: idOf(ref.id) }
+                      : ref.kind === "relation"
+                        ? { ...ref, id: keyOf(ref.id) }
+                        : ref,
+                  ),
+                }
+              : {}),
+          })),
+        }
+      : project.manuscript,
+  };
+}
+
+/** 世界志里的场景引用按导入后的新场景 id 改写。 */
+export function remapWorldSceneRefs(
+  project: ProjectBundle,
+  map: Readonly<Record<string, string>>,
+): ProjectBundle {
+  if (!project.world || Object.keys(map).length === 0) return project;
+  return {
+    ...project,
+    world: {
+      ...project.world,
+      places: project.world.places.map((place) => ({
+        ...place,
+        sceneRefs: place.sceneRefs.map((ref) => map[ref] ?? ref),
+      })),
+    },
+  };
+}
+
+/** 稿本里的场景引用按导入后的新场景 id 改写；角色/关系引用由 `remapCharacterIds` 处理。 */
+export function remapManuscriptSceneRefs(
+  project: ProjectBundle,
+  map: Readonly<Record<string, string>>,
+): ProjectBundle {
+  if (!project.manuscript || Object.keys(map).length === 0) return project;
+  return {
+    ...project,
+    manuscript: {
+      ...project.manuscript,
+      chapters: project.manuscript.chapters.map((chapter) => ({
+        ...chapter,
+        ...(chapter.refs
+          ? {
+              refs: chapter.refs.map((ref) =>
+                ref.kind === "scene" ? { ...ref, id: map[ref.id] ?? ref.id } : ref,
+              ),
+            }
+          : {}),
+      })),
+    },
   };
 }
 
@@ -133,6 +214,17 @@ export function remapNodeIds(project: ProjectBundle): ProjectBundle {
     ...project,
     nodes: nodes.map((n) => ({ ...n, narrativeData: remapNarrative(n.narrativeData) })),
     edges,
+    manuscript: project.manuscript
+      ? {
+          ...project.manuscript,
+          chapters: project.manuscript.chapters.map((chapter) => ({
+            ...chapter,
+            ...(chapter.beatId
+              ? { beatId: nodeIdMap.get(chapter.beatId) ?? chapter.beatId }
+              : {}),
+          })),
+        }
+      : project.manuscript,
   };
 }
 
@@ -177,5 +269,20 @@ export function remapInstructionAssets(
         },
       };
     }),
+    world: project.world
+      ? {
+          ...project.world,
+          pages: project.world.pages.map((page) => ({
+            ...page,
+            image: refOf(page.image) as string | null,
+          })),
+          places: project.world.places.map((place) => ({
+            ...place,
+            icon: refOf(place.icon) as string | null,
+            ambience: refOf(place.ambience) as string | null,
+            bgm: refOf(place.bgm) as string | null,
+          })),
+        }
+      : project.world,
   };
 }

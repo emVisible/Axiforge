@@ -5,6 +5,7 @@ import {
   err,
   type StorageProvider,
 } from "@axiforge/editor-core";
+import { emptyWorld } from "@axiforge/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { exportProjectAsAxsp, importProjectFromAxsp } from "./index";
 
@@ -19,7 +20,7 @@ vi.mock("@/shared/lib/creatorId", () => ({ getCreatorId: () => TEST_CREATOR }));
 /**
  * `.axsp` 导入的回滚契约。
  *
- * `importProjectFromAxsp` 在工程建好之后有 **9 个失败出口**（2026-10-01 复审从 7 补到 9），
+ * `importProjectFromAxsp` 在工程建好之后有 **12 个失败出口**（关系注册表、世界志与稿本各 +1），
  * 每个都调 `rollback` 删掉半建的工程，函数头还写着「让调用方拿到一次干净的失败，而不是留下半套内容」——
  * 而这条承诺此前**一条判据都没有**：既有的 `axspRoundTrip.test.ts` 走的全是成功路径。
  * 少守一次的后果是用户库里的孤儿工程（标题同名、内容半套，只能手动删），
@@ -46,6 +47,9 @@ type Failable =
   | "removeProjectScene"
   | "addProjectScene"
   | "saveNarrative"
+  | "saveRelations"
+  | "saveWorld"
+  | "saveManuscript"
   | "addRole"
   | "addAssetRef";
 
@@ -57,6 +61,9 @@ const FAILABLE: readonly Failable[] = [
   "removeProjectScene",
   "addProjectScene",
   "saveNarrative",
+  "saveRelations",
+  "saveWorld",
+  "saveManuscript",
   "addRole",
   "addAssetRef",
 ];
@@ -140,6 +147,34 @@ beforeEach(async () => {
   if (!role2.ok) throw new Error("夹具挂第二个角失败");
   const ref = await src.addAssetRef(id, { assetType: "item", assetId: "pool-item-1" });
   if (!ref.ok) throw new Error("夹具挂道具失败");
+  const world = await src.saveWorld(id, {
+    ...emptyWorld(),
+    pages: [
+      { id: "page:city", name: "测试港", parentPageId: null, image: null, kind: "region", defaultZoom: 1 },
+    ],
+    places: [
+      {
+        id: "place:shop", pageId: "page:city", name: "测试店", kind: "shop",
+        x: 0.5, y: 0.5, regionIds: [], summary: "", sceneRefs: [scene.data.id],
+        characterRefs: [char.data.id], ambience: null, bgm: null,
+        unlockCondition: null, icon: null,
+      },
+    ],
+  });
+  if (!world.ok) throw new Error("夹具存世界志失败");
+  const manuscript = await src.saveManuscript(id, {
+    version: 1,
+    title: "塔的稿本",
+    chapters: [
+      {
+        id: "ch1",
+        title: "第一章",
+        body: "塔下的人抬头看了一眼。",
+        refs: [{ kind: "character", id: char.data.id }],
+      },
+    ],
+  });
+  if (!manuscript.ok) throw new Error("夹具存稿本失败");
   const exported = await exportProjectAsAxsp(src, id);
   if (!exported.ok) throw new Error("夹具导出失败");
   bundle = exported.data;

@@ -8,6 +8,8 @@ export interface AxsBeat {
   line: number;
   stage?: string | null;
   key?: string | null;
+  /** 章节归属（`[chapter: 名]`）；只用于组织，不参与运行 */
+  chapter?: string | null;
   isEnding?: boolean;
   endingLabel?: string | null;
   trigger?: Condition | null;
@@ -43,7 +45,24 @@ export interface AxsDocument {
   diagnostics: AxsDiagnostic[];
 }
 
+export interface EverydayAsset {
+  /** 规范背景引用（目录 id 或路径） */
+  ref: string;
+  layer?: "back" | "mid" | "front" | "cg";
+}
+
+/** 写作面简写 → 规范 AXS 的解析上下文（由宿主注入，axs 包不依赖素材目录） */
+export interface EverydayContext {
+  bg?: Record<string, EverydayAsset>;
+  bgm?: Record<string, string>;
+  ambience?: Record<string, string>;
+  /** 中文表情名 → 规范 key（平静 → calm） */
+  expressions?: Record<string, string>;
+}
+
 export interface ParseOptions {
   /** 显示名 → characterRefId */
   roles?: Record<string, string>;
+  /** `/背景` 等日常写法的解析表 */
+  everyday?: EverydayContext;
 }

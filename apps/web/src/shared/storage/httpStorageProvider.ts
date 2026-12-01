@@ -9,6 +9,7 @@
  */
 import { projectApi } from "@/shared/api/editor";
 import { getApiBase } from "@/shared/api/client";
+import { saveProjectPlayMeta } from "./httpProjectPlayMeta";
 import { collectProjectNodes } from "@/features/writer/lib/projection";
 import {
   fail,
@@ -70,6 +71,10 @@ import type {
   VisibilityScope,
 } from "@axiforge/editor-core";
 import { classifyAssetRef, err, ok } from "@axiforge/editor-core";
+import {
+  normalizeManuscript, normalizeRelationsMeta, normalizeWorldDocument,
+  type ManuscriptDocument, type RelationsMeta, type WorldDocument,
+} from "@axiforge/core";
 import type {
   ProjectNodeResponse,
   ProjectResponse,
@@ -122,6 +127,9 @@ function toBundle(p: ProjectResponse): ProjectBundle {
       assetType: r.asset_type,
       assetId: r.asset_id,
     })),
+    relations: normalizeRelationsMeta(p.play_meta?.relations).relations,
+    world: normalizeWorldDocument(p.play_meta?.world).document,
+    manuscript: normalizeManuscript(p.play_meta?.manuscript).document,
   };
 }
 
@@ -199,6 +207,36 @@ export class HttpStorageProvider implements StorageProvider {
           label: e.label,
         })),
       });
+      return ok(undefined);
+    } catch (e) {
+      return fail(e, "project", id);
+    }
+  }
+
+  async saveRelations(id: string, relations: RelationsMeta | null): Promise<StorageResult<void>> {
+    try {
+      await saveProjectPlayMeta(id, { relations });
+      return ok(undefined);
+    } catch (e) {
+      return fail(e, "project", id);
+    }
+  }
+
+  async saveWorld(id: string, world: WorldDocument | null): Promise<StorageResult<void>> {
+    try {
+      await saveProjectPlayMeta(id, { world });
+      return ok(undefined);
+    } catch (e) {
+      return fail(e, "project", id);
+    }
+  }
+
+  async saveManuscript(
+    id: string,
+    manuscript: ManuscriptDocument | null,
+  ): Promise<StorageResult<void>> {
+    try {
+      await saveProjectPlayMeta(id, { manuscript });
       return ok(undefined);
     } catch (e) {
       return fail(e, "project", id);

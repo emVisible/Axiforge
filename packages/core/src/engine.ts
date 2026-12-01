@@ -1,25 +1,23 @@
 /**
  * Renderer-agnostic 叙事运行时引擎（桥1 脊椎）
- *
- * 引擎是一个纯状态机：给定 StoryPackage 与当前 RuntimeState，"推进到下一个暂停点"，
- * 期间累积演出指令（show/hide/bg/bgm/se），在 say / choice / wait / end 处暂停并交给渲染器。
- *
- * 不依赖 DOM、网络或数据库——可 100% 单测，可被 Lite Player / 未来 Unity 等任意渲染器复用。
+ * 纯状态机：给定 StoryPackage 与 RuntimeState，推进到下一个暂停点，累积演出指令；
+ * 在 say / choice / wait / end 处暂停。不依赖 DOM/网络/数据库，可被任意渲染器复用。
  */
-
 import {
   cloneVariables,
   applyEffects,
   applyCodexWrites,
   evaluateCondition,
 } from "./conditions";
+import { clampRelationshipValues, recordRelationChanges, startingVariables } from "./engineRelations";
+import { applyMapInstruction, initialMapState, normalizeMapState, type MapRuntimeState } from "./map";
+import { buildChoices, type ViewChoice } from "./engineChoices";
+import type { RelationChange } from "./relationMeta";
 import {
   cloneCodex,
   emptyCodex,
-  emptyVariables,
   type AchievementDefinition,
   type Beat,
-  type ChoiceOption,
   type CodexLedger,
   type Instruction,
   type RuntimeVariables,
@@ -45,6 +43,8 @@ export interface RuntimeState {
   pendingChoiceTarget: string | null;
   /** 已解锁成就 key 列表（v2 Ginkgo） */
   unlockedAchievements: string[];
+  relationEvents?: RelationChange[];
+  map?: MapRuntimeState;
 }
 
 // ============================================================
@@ -60,13 +60,7 @@ export interface DialogueLine {
   rich?: boolean;
 }
 
-export interface ViewChoice {
-  index: number;
-  label: string;
-  to?: string | null;
-  disabled: boolean;
-  disabledReason?: string | null;
-}
+export type { ViewChoice } from "./engineChoices";
 
 export type WaitingKind = "say" | "choice" | "wait" | "end";
 
@@ -203,36 +197,6 @@ function withNewAchievements(
   return { ...view, newlyUnlockedAchievements: unlocked };
 }
 
-function buildChoices(
-  state: RuntimeState,
-  options: ChoiceOption[] | undefined | null,
-): ViewChoice[] {
-  const completed = completedSet(state);
-  const achievements = achievementSet(state);
-  return (options ?? []).map((opt, index) => {
-    const okCond = evaluateCondition(
-      opt.condition,
-      state.vars,
-      completed,
-      state.codex,
-      achievements,
-    );
-    const okAch =
-      !opt.requiresAchievement || achievements.has(opt.requiresAchievement);
-    const ok = okCond && okAch;
-    return {
-      index,
-      label: opt.label || `选项 ${index + 1}`,
-      to: opt.to ?? null,
-      disabled: !ok,
-      disabledReason: ok
-        ? null
-        : opt.requiresAchievement
-          ? "需要成就解锁"
-          : "条件未满足",
-    };
-  });
-}
 
 // ============================================================
 // 核心：推进到下一个暂停点
@@ -249,6 +213,7 @@ const PRESENTATION_OPS = new Set<Instruction["op"]>([
   "camera",
   "transition",
   "fx",
+  "map",
 ]);
 
 /**
@@ -265,6 +230,7 @@ export function resume(
     codex: cloneCodex(input.codex ?? {}),
     completedBeats: [...input.completedBeats],
     unlockedAchievements: [...(input.unlockedAchievements ?? [])],
+    map: normalizeMapState(input.map, pkg.world),
   };
   const directives: Instruction[] = [];
   let newlyUnlocked: AchievementDefinition[] = [];
@@ -288,7 +254,9 @@ export function resume(
       if (!state.completedBeats.includes(beat.id)) {
         state.completedBeats.push(beat.id);
       }
-      state.vars = applyEffects(state.vars, beat.effects);
+      const beforeRelationships = state.vars.relationships, appliedVars = applyEffects(state.vars, beat.effects);
+      state.vars = clampRelationshipValues(appliedVars, pkg.relations);
+      state.relationEvents = recordRelationChanges(beforeRelationships, state.vars.relationships, beat.id, state.relationEvents, appliedVars.relationships);
       state.codex = applyCodexWrites(state.codex, beat.effects);
 
       const unlockedNow = evaluateBeatAchievements(pkg, state);
@@ -328,6 +296,15 @@ export function resume(
     }
 
     const inst = beat.script[state.cursor];
+
+    if (inst.op === "map") {
+      state.map = applyMapInstruction(
+        state.map ?? initialMapState(pkg.world), pkg.world, inst.action, inst.target,
+      );
+      directives.push(inst);
+      state.cursor += 1;
+      continue;
+    }
 
     if (PRESENTATION_OPS.has(inst.op)) {
       directives.push(inst);
@@ -434,7 +411,6 @@ export interface StartOptions {
   codex?: CodexLedger;
 }
 
-/** 创建初始状态并推进到第一个暂停点 */
 export function start(
   pkg: StoryPackage,
   opts: StartOptions = {},
@@ -442,13 +418,14 @@ export function start(
   const state: RuntimeState = {
     currentBeatId: pickStartBeat(pkg),
     cursor: 0,
-    vars: opts.vars ? cloneVariables(opts.vars) : emptyVariables(),
+    vars: opts.vars ? cloneVariables(opts.vars) : startingVariables(pkg),
     codex: opts.codex ? cloneCodex(opts.codex) : emptyCodex(),
     completedBeats: [],
     status: "active",
     pendingChoiceLabel: null,
     pendingChoiceTarget: null,
     unlockedAchievements: [],
+    map: initialMapState(pkg.world),
   };
   return resume(pkg, state);
 }

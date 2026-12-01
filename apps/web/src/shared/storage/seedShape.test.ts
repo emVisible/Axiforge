@@ -22,6 +22,10 @@ const SEED_DIR = join(import.meta.dirname, "../../../public/seeds");
 
 /** 示范作① 由后端 play_meta 带一条术语表，包里没有——这条就是已知漂移本身 */
 const KNOWN_PRESENT = ["assetRefs", "axsSource", "edges", "meta", "nodes", "roles", "scenes"];
+/** 教程在 V15 重导过，带上关系注册表；三份旧示范作仍没有这一格 */
+const KNOWN_PRESENT_TUTORIAL = [
+  "assetRefs", "axsSource", "edges", "meta", "nodes", "relations", "roles", "scenes", "world",
+];
 const KNOWN_ABSENT = ["playMeta"];
 
 const projectOf = (file: string) => {
@@ -39,6 +43,7 @@ describe("随包示范作的容器形状在册", () => {
       "showcase-1.axsp",
       "showcase-2.axsp",
       "showcase-3.axsp",
+      "tide-archive.axsp",
       "tutorial-echo.axsp",
     ]);
   });
@@ -55,7 +60,8 @@ describe("随包示范作的容器形状在册", () => {
       // （S13-2c 之前导出的容器没有这个键，缺键按"包内没有引用"补齐而非报错），
       // 所以"包里没有道具引用"由下面那条 `assetRefs 为空` 断言在册，而不是靠键名缺失。
       const project = projectOf(file) as unknown as Record<string, unknown>;
-      expect(Object.keys(project).sort()).toEqual(KNOWN_PRESENT);
+      const expected = file === "tutorial-echo.axsp" || file === "tide-archive.axsp" ? KNOWN_PRESENT_TUTORIAL : KNOWN_PRESENT;
+      expect(Object.keys(project).sort()).toEqual(expected);
       for (const missing of KNOWN_ABSENT) expect(project).not.toHaveProperty(missing);
     });
 

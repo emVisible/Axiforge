@@ -18,6 +18,18 @@ describe("官方剧本清单", () => {
     }
   });
 
+  it("卡片元数据齐全：时长/结局/难度/顺序/封面，顺序唯一", () => {
+    const orders = OFFICIAL_STORIES.map((story) => story.order);
+    expect(new Set(orders).size).toBe(orders.length);
+    for (const story of OFFICIAL_STORIES) {
+      expect(story.minutes).toBeGreaterThan(0);
+      expect(story.endings).toBeGreaterThan(0);
+      expect(story.difficulty).toBeTruthy();
+      expect(story.order).toBeGreaterThan(0);
+      expect(story.cover).toMatch(/^\/media\/(scenes|worlds)\//);
+    }
+  });
+
   it("与首启播种清单是同一组包（不多不少）", () => {
     const manifest = JSON.parse(
       readFileSync(join(SEED_DIR, "manifest.json"), "utf8"),

@@ -123,6 +123,12 @@ class ChoiceInstruction(BaseModel):
     options: List[ChoiceOption] = []
 
 
+class MapInstruction(BaseModel):
+    op: Literal["map"] = "map"
+    action: Literal["open", "close", "goto", "unlock"]
+    target: Optional[str] = None
+
+
 Instruction = Annotated[
     Union[
         SayInstruction,
@@ -140,6 +146,7 @@ Instruction = Annotated[
         FxInstruction,
         WaitInstruction,
         ChoiceInstruction,
+        MapInstruction,
     ],
     Field(discriminator="op"),
 ]
@@ -235,3 +242,5 @@ class StoryPackage(BaseModel):
     glossary: List[GlossaryEntry] = []
     characterProfiles: List[CharacterProfile] = []
     codexScope: List[str] = []
+    relations: Optional[Dict[str, Any]] = None
+    world: Optional[Dict[str, Any]] = None

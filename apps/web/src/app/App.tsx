@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { UserProvider } from "@/app/providers/UserContext";
 import { ThemeProvider } from "@/app/providers/ThemeProvider";
 import { LoadingSpinner } from "@/shared/components/ui";
+import { routes } from "@/shared/lib/routes";
 import { isTauriEnvironment } from "@/shared/storage/tauriSqlBackend";
 
 // 布局常驻（体积小、跨路由共享）
@@ -14,6 +15,9 @@ import { DiscoverLayout, AccountLayout } from "@/shared/layouts/PublicLayout";
 // 页面按路由懒加载（v1.3 工程：路由级 code-split，演出资产前先拆包）
 const CreatorDashboardPage = lazy(() => import("@/features/studio/pages/CreatorDashboardPage"));
 const ProjectListPage = lazy(() => import("@/features/studio/pages/ProjectListPage"));
+const WorldListPage = lazy(() => import("@/features/studio/pages/WorldListPage"));
+const WorldDetailPage = lazy(() => import("@/features/studio/pages/WorldDetailPage"));
+const WorldMapEditorPage = lazy(() => import("@/features/studio/pages/WorldMapEditorPage"));
 const ProjectCreatePage = lazy(() => import("@/features/studio/pages/ProjectCreatePage"));
 const ProjectEditorPage = lazy(() => import("@/features/studio/pages/editor/ProjectEditorPage"));
 
@@ -36,6 +40,10 @@ const ItemsPage = lazy(() => import("@/features/studio/pages/ItemsPage"));
 const ItemDetailPage = lazy(() => import("@/features/studio/pages/ItemDetailPage"));
 const SceneAssetsPage = lazy(() => import("@/features/studio/pages/SceneAssetsPage"));
 const SceneAssetDetailPage = lazy(() => import("@/features/studio/pages/SceneAssetDetailPage"));
+const AudioLibraryPage = lazy(() => import("@/features/studio/pages/AudioLibraryPage"));
+const FragmentSandboxPage = lazy(() => import("@/features/fragment/FragmentSandboxPage"));
+const FragmentHostPage = lazy(() => import("@/features/fragment/FragmentHostPage"));
+const FragmentEmbedPage = lazy(() => import("@/features/fragment/FragmentEmbedPage"));
 const PlayerPage = lazy(() => import("@/features/player/pages/PlayerPage"));
 const DiscoverPage = lazy(() => import("@/features/discover/pages/DiscoverPage"));
 const DiscoverProjectDetailPage = lazy(
@@ -99,11 +107,17 @@ export default function App() {
               <Route path="projects" element={<ProjectListPage />} />
               <Route path="projects/new" element={<ProjectCreatePage />} />
               <Route path="projects/:id" element={<ProjectEditorPage />} />
+              <Route path="worlds" element={<WorldListPage />} />
+              <Route path="worlds/:id" element={<WorldDetailPage />} />
+              <Route path="worlds/:id/maps/:mapId" element={<WorldMapEditorPage />} />
               <Route path="projects/:id/flow" element={<ProjectFlowLegacyRedirect />} />
               <Route path="items" element={<ItemsPage />} />
               <Route path="items/:id" element={<ItemDetailPage />} />
               <Route path="scenes" element={<SceneAssetsPage />} />
               <Route path="scenes/:id" element={<SceneAssetDetailPage />} />
+              <Route path="audio" element={<AudioLibraryPage />} />
+              <Route path="fragment-sandbox" element={<FragmentSandboxPage />} />
+              <Route path="fragment-host" element={<FragmentHostPage />} />
 
               <Route path="characters" element={<Navigate to="mine" replace />} />
               <Route path="characters/new" element={<CreateCharacterPage />} />
@@ -144,6 +158,7 @@ export default function App() {
             </Route>
 
             <Route path="/tutorials/echo" element={<TutorialStartPage />} />
+            <Route path={routes.fragmentEmbed} element={<FragmentEmbedPage />} />
 
             <Route path="/" element={<Navigate to={APP_HOME} replace />} />
             <Route path="*" element={<Navigate to={APP_HOME} replace />} />

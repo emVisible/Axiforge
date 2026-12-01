@@ -1,6 +1,8 @@
 import { NavLink } from "react-router";
 import {
+  Globe2,
   MapPin,
+  Music2,
   Package,
   ScrollText,
   Users,
@@ -10,9 +12,11 @@ import { routes } from "@/shared/lib/routes";
 import { cn } from "@/shared/components/ui";
 
 const MOBILE_ITEMS = [
+  { key: "worlds", label: "世界", href: routes.worlds, icon: Globe2 },
   { key: "projects", label: "剧本", href: routes.projects, icon: ScrollText },
   { key: "characters", label: "角色", href: routes.characters.mine, icon: Users },
   { key: "items", label: "道具", href: routes.items, icon: Package },
+  { key: "audio", label: "声音", href: routes.audio, icon: Music2 },
   { key: "scenes", label: "场景", href: routes.scenes, icon: MapPin },
 ];
 

@@ -695,7 +695,7 @@ Admin、Nexus、后端及浏览器态测试设施暂时保留为内部工具/迁
 
 - [ ] S13-4 AI 通路本地化：模型接入落到 TS provider 直连 Ollama / 兼容 API（即 v1.0「演绎内核」M3 的第三支），Python 的 provider 链与 `/editor/ai/*` 随之退场；桌面离线仍由 TS 规则引擎兜底
   - **S13-4a 已交付 2026-09-27**（提示词单一真相源 + 桌面本机模型通路 + 配置 UI）：
-    1. 提示词从 `backend/llm/prompts.py` 迁到 `packages/axs/prompts/prose-to-axs.json`，两端读同一份。迁移是机械 dump 而非手抄——手抄会错在看不见的地方（末两句原本紧接、没有换行）。两端各锁一个 sha256 摘要，把"只输出"改成"请只输出"两侧同时红，见过它红。
+    1. 提示词从 `backend/旧提示词服务（已删除）` 迁到 `旧提示词文件（已删除）`，两端读同一份。迁移是机械 dump 而非手抄——手抄会错在看不见的地方（末两句原本紧接、没有换行）。两端各锁一个 sha256 摘要，把"只输出"改成"请只输出"两侧同时红，见过它红。
     2. `shared/api/localLlm.ts`：webview 自己的 fetch 打 `/api/generate` 或 `/chat/completions`，不引 tauri-plugin-http（已锁定决策）。**只产文本**，回 IR 一律本端 `parseAxs`——不在这里再造第二个解析器。
     3. 分派口三段：配了端点→模型；没配→规则引擎；配了但调不通→退回规则**且把原因随结果交出去**（`degradedFrom`），徽标显示「AI · 规则引擎（模型不可用）」。静默降级会让人以为配置没生效，比报错更难查。
     4. 配置 UI 挂在 `LlmStatusBadge`（桌面态可点）→ `LlmEndpointDialog`。存 localStorage 而非 L4 契约：它是"这台机器的环境"，不属于任何作品，**绝不能被打进 `.axsp`**。
@@ -1285,9 +1285,9 @@ S13-3、S13-4（含 4b 三条）、S13-6、S13-7 仍为 `[ ]`，它们的下一�
 >
 > 复扫 `grep -rn "<label" apps/web/src --include=*.tsx | grep -v htmlFor` 还剩 **21 处**，按三档分派：
 >
-> - **字段标签（该补 htmlFor 或收进原语的 `label` 属性）**：ScriptEditor.tsx:453（表情）、ConditionSimulator.tsx:71（模拟变量）、AchievementPanel.tsx:128（解锁条件）、NodeInspectorPanel.tsx:236、SceneAssetsPage.tsx:214
-> - **组标题（该像本轮那样改命名分组）**：ScriptEditor.tsx:572（分支选项）、ConditionSimulator.tsx:126（出边预演）、NodeInspectorPanel.tsx:336（分支标签）、EffectEditor/ConditionEditor 的同族列表头（本轮已改）
-> - **包裹型（`<label>` 包住房控件，合法，别动）**：ItemsPage.tsx:329、SceneAssetsPage.tsx:248、OutlinerPanel.tsx:425/438/451、PromptExport.tsx:126/138、AnchorEditor.tsx:60
+> - **字段标签（该补 htmlFor 或收进原语的 `label` 属性）**：ScriptEditor.tsx（表情）、ConditionSimulator.tsx:71（模拟变量）、AchievementPanel.tsx:128（解锁条件）、NodeInspectorPanel.tsx:236、SceneAssetsPage.tsx:214
+> - **组标题（该像本轮那样改命名分组）**：ScriptEditor.tsx（分支选项）、ConditionSimulator.tsx:126（出边预演）、NodeInspectorPanel.tsx:336（分支标签）、EffectEditor/ConditionEditor 的同族列表头（本轮已改）
+> - **包裹型（`<label>` 包住房控件，合法，别动）**：ItemsPage.tsx:329、SceneAssetsPage.tsx:248、OutlinerPanel.tsx:425/438/451、旧 PromptExport（已删除）、AnchorEditor.tsx:60
 >
 > 其中前两档需要人给一句"视觉要不要跟着变"（收进 `Input label=` 会改字号与空态），
 > 所以本轮只做零视觉漂移的最小关联；第二、三档的归属我已在上面各处按代码确认过形状，不靠 grep 计数判。
@@ -1353,7 +1353,7 @@ S13-3、S13-4（含 4b 三条）、S13-6、S13-7 仍为 `[ ]`，它们的下一�
 > 之前用 `grep -v htmlFor` 数出来的"剩 N 处"是**高估**：它把合法包裹型和已经改成命名分组的都算进去了。
 > 改成机械分档（脚本按 `<label>` 到 `</label>` 之间的片段里有没有控件来判）：
 > 共 **24** 处 `<label>`，其中已关联 `htmlFor` **7**、包裹型（合法，不动）**10**、
-> 剩下非 htmlFor 形态的 **7** 处逐条列在这里：features/studio/components/ScriptEditor.tsx:453、features/studio/components/ScriptEditor.tsx:572、features/studio/components/ConditionSimulator.tsx:71、features/studio/components/ConditionSimulator.tsx:126、features/studio/flow/ConditionEditor.tsx:46、features/studio/flow/NodeInspectorPanel.tsx:336、features/studio/flow/EffectEditor.tsx:42。
+> 剩下非 htmlFor 形态的 **7** 处逐条列在这里：features/studio/components/ScriptEditor.tsx、features/studio/components/ScriptEditor.tsx、features/studio/components/ConditionSimulator.tsx:71、features/studio/components/ConditionSimulator.tsx:126、features/studio/flow/ConditionEditor.tsx:46、features/studio/flow/NodeInspectorPanel.tsx:336、features/studio/flow/EffectEditor.tsx:42。
 > 里面 `ConditionEditor`/`EffectEditor` 两处已经是命名分组（`id` + `aria-labelledby`，本就不该有 `htmlFor`），
 > 真正待分派的是 `ScriptEditor`（表情=字段标签、分支选项=组标题）、`ConditionSimulator`（模拟变量、出边预演）
 > 与 `NodeInspectorPanel:336`（分支标签）这几处——它们都要先在桌面里把对应的层/面板点开才看得见。
@@ -2376,7 +2376,7 @@ S13-3、S13-4（含 4b 三条）、S13-6、S13-7 仍为 `[ ]`，它们的下一�
 > **① 那条分支确实是死支**——`draftFromProse` 只在 `i.op === "say" && !i.speaker` 时补默认名，
 > 而它的唯一生产者 `proseToScriptDraft` 用 `SPEAKER_RE = /^([^\s：:]{1,20})[：:]\s*(.+)$/` 取名字，名字非空才可能成 `say`
 > （认不出的名字走旁白那支），所以这条 map 在这条通路上永不点火。
-> **② 但顺着找到了真缺陷**：Python 那头补默认名的位置在**发射器**（`ai_draft.py:109` `speaker = item.get("speaker") or default_speaker`），
+> **② 但顺着找到了真缺陷**：Python 那头补默认名的位置在**发射器**（`旧 AI 草稿（已删除）` `speaker = item.get("speaker") or default_speaker`），
 > TS 的发射器**没有任何等价兜底**，于是实测（临时探针，跑完即删）：
 > `printAxs` 把空说话人的 `say` 印成 `# 测试\n: 你来了。\n`，`parseAxs` 读回来是 `narration`、正文 `: 你来了。`
 > ——**冒号漏进玩家文本、op 从 say 翻成 narration**。而 `instructionOps.ts:33` 就是编排台「+ 台词」按钮造的形状

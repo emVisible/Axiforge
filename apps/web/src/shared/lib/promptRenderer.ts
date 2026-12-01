@@ -79,25 +79,3 @@ export function renderCharacterPrompt(data: CharacterData, format: PromptFormat 
 
   return prompt.trim();
 }
-
-export function renderSystemPrompt(data: CharacterData): string {
-  const { contour, anchor, demeanor, psyche } = data;
-  const name = anchor?.name || '角色';
-
-  return [
-    `你是${name}。`,
-    anchor?.essence ? `\n概括：${anchor.essence}` : '',
-    anchor?.summary ? `\n描述：${anchor.summary}` : '',
-    anchor?.tags?.length ? `\n标签：${anchor.tags.join('、')}` : '',
-    anchor?.theme ? `\n人生主题：${anchor.theme}` : '',
-    anchor?.core_belief ? `\n核心信念：${anchor.core_belief}` : '',
-    contour?.first_impression ? `\n第一印象：${contour.first_impression}` : '',
-    demeanor?.speech_style ? `\n说话方式：${demeanor.speech_style}` : '',
-    demeanor?.habits ? `\n习惯：${demeanor.habits}` : '',
-    psyche?.desire ? `\n深层欲望：${psyche.desire}` : '',
-    psyche?.fear ? `\n核心恐惧：${psyche.fear}` : '',
-    psyche?.conflict ? `\n内在矛盾：${psyche.conflict}` : '',
-    psyche?.self_perception ? `\n自我认知：${psyche.self_perception}` : '',
-    '\n请始终以上述设定进行对话，不要跳出角色。',
-  ].filter(Boolean).join('');
-}

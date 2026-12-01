@@ -10,6 +10,7 @@ import OfficialStoryCards from "./OfficialStoryCards";
 export default function ProjectLibraryGrid({
   projects,
   officialStories,
+  worldNames,
   page,
   pageCount,
   total,
@@ -19,6 +20,7 @@ export default function ProjectLibraryGrid({
 }: {
   projects: readonly ProjectResponse[];
   officialStories: readonly OfficialStory[];
+  worldNames: ReadonlyMap<string, string>;
   page: number;
   pageCount: number;
   total: number;
@@ -28,17 +30,26 @@ export default function ProjectLibraryGrid({
 }) {
   return (
     <>
-      <CardGrid stagger>
-        {page === 1 && (
-          <>
+      {page === 1 && officialStories.length > 0 && (
+        <>
+          <CardGrid stagger density="feature">
             <OfficialStoryCards onError={onOpenError} stories={officialStories} />
-            {officialStories.length > 0 && projects.length > 0 && (
+          </CardGrid>
+          {projects.length > 0 && (
+            <div className="mt-2">
               <OfficialDivider hint="官方剧本只读，打开即得到可编辑副本" />
-            )}
-          </>
-        )}
+            </div>
+          )}
+        </>
+      )}
+      <CardGrid stagger>
         {projects.map((project) => (
-          <ProjectCard key={project.id} project={project} onDelete={() => onDelete(project.id)} />
+          <ProjectCard
+            key={project.id}
+            project={project}
+            worldName={worldNames.get(project.id)}
+            onDelete={() => onDelete(project.id)}
+          />
         ))}
       </CardGrid>
       <Pagination

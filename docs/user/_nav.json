@@ -24,7 +24,7 @@
     "items": [
       {
         "slug": "studio/workspace",
-        "title": "剧本、剪辑、结构",
+        "title": "剧本、剪辑、结构、关系与世界",
         "order": 1
       },
       {
@@ -38,9 +38,14 @@
         "order": 3
       },
       {
+        "slug": "studio/manuscript",
+        "title": "稿本与长篇写作",
+        "order": 4
+      },
+      {
         "slug": "characters/sprite-guide",
         "title": "立绘与表情差分",
-        "order": 4
+        "order": 5
       }
     ]
   },
@@ -53,29 +58,34 @@
         "order": 1
       },
       {
+        "slug": "writing/axs-everyday",
+        "title": "AXS 日常写法",
+        "order": 2
+      },
+      {
         "slug": "writing/axs-syntax",
         "title": "AXS 语法参考",
-        "order": 2
+        "order": 3
       },
       {
         "slug": "writing/axs-cheatsheet",
         "title": "AXS 速查",
-        "order": 3
+        "order": 4
       },
       {
         "slug": "writing/axs-directives",
         "title": "指令参考",
-        "order": 4
+        "order": 5
       },
       {
         "slug": "writing/axs-state",
         "title": "状态与条件",
-        "order": 5
+        "order": 6
       },
       {
         "slug": "writing/axs-test-script",
         "title": "测试剧本",
-        "order": 6
+        "order": 7
       }
     ]
   },
@@ -86,6 +96,11 @@
         "slug": "publish/discover-and-sharing",
         "title": "Discover 与工程包",
         "order": 1
+      },
+      {
+        "slug": "publish/fragments",
+        "title": "可嵌入分片与宿主接入",
+        "order": 2
       }
     ]
   },

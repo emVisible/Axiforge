@@ -13,9 +13,17 @@ export const routes = {
   projects: `${STUDIO}/projects`,
   projectNew: `${STUDIO}/projects/new`,
   project: (id: string) => `${STUDIO}/projects/${id}`,
+  worlds: `${STUDIO}/worlds`,
+  world: (id: string) => `${STUDIO}/worlds/${encodeURIComponent(id)}`,
+  worldMap: (worldId: string, mapId: string) =>
+    `${STUDIO}/worlds/${encodeURIComponent(worldId)}/maps/${encodeURIComponent(mapId)}`,
   /** @deprecated 与 project 同址，保留兼容旧链接 */
   projectFlow: (id: string) => `${STUDIO}/projects/${id}`,
   items: `${STUDIO}/items`,
+  audio: `${STUDIO}/audio`,
+  fragmentSandbox: `${STUDIO}/fragment-sandbox`,
+  fragmentHost: `${STUDIO}/fragment-host`,
+  fragmentEmbed: "/fragment-embed",
   item: (id: string) => `${STUDIO}/items/${id}`,
   scenes: `${STUDIO}/scenes`,
   scene: (id: string) => `${STUDIO}/scenes/${id}`,

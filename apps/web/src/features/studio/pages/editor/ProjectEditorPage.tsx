@@ -11,6 +11,9 @@ import { useProjectEditor, type EditorMode } from "../../hooks/useProjectEditor"
 import CutWorkspace from "./CutWorkspace";
 import WriterWorkspace from "./WriterWorkspace";
 import FlowWorkspace from "./FlowWorkspace";
+import RelationsWorkspace from "../../relation/RelationsWorkspace";
+import WorldWorkspace from "../../world/WorldWorkspace";
+import ManuscriptWorkspace from "../../manuscript/ManuscriptWorkspace";
 
 /** Studio 编辑器宿主：路由参数 + 模式头 + 三工作台切换（原 ProjectFlowPage 薄壳） */
 export default function ProjectEditorPage() {
@@ -25,6 +28,9 @@ export default function ProjectEditorPage() {
     setShowPreview,
     script,
     projectRoles,
+    relations,
+    saveRelationsMeta,
+    axsSource,
     editorMode,
     setEditorMode,
     showAchievements,
@@ -73,7 +79,7 @@ export default function ProjectEditorPage() {
             <span className="max-w-[200px] truncate text-sm font-medium text-ink">
               {project?.title || "加载中..."}
             </span>
-            {editorMode !== "cut" && viewMode === "stage" && project?.scenes && project.scenes.length > 0 && (
+            {(editorMode === "writer" || editorMode === "flow") && viewMode === "stage" && project?.scenes && project.scenes.length > 0 && (
               <>
                 <select
                   value={currentScene?.id ?? project.scenes[0]?.id ?? ""}
@@ -92,12 +98,12 @@ export default function ProjectEditorPage() {
                 <span className="text-3xs text-ink-muted/60">{rfNodes.length} 节点</span>
               </>
             )}
-            {editorMode !== "cut" && viewMode === "full" && (
+            {(editorMode === "writer" || editorMode === "flow") && viewMode === "full" && (
               <span className="text-3xs text-ink-muted/60">
                 全剧本 · {rfNodes.length} 节点
               </span>
             )}
-            {editorMode !== "cut" && (
+            {(editorMode === "writer" || editorMode === "flow") && (
             <SegmentedControl
               size="sm"
               value={viewMode}
@@ -119,6 +125,9 @@ export default function ProjectEditorPage() {
                 { value: "cut", label: "剪辑" },
                 { value: "writer", label: "剧本" },
                 { value: "flow", label: "结构" },
+                { value: "relation", label: "关系" },
+                { value: "world", label: "世界" },
+                { value: "manuscript", label: "稿本" },
               ]}
             />
           </div>
@@ -199,6 +208,36 @@ export default function ProjectEditorPage() {
           <WriterWorkspace editor={editor} />
         ) : editorMode === "cut" ? (
           <CutWorkspace editor={editor} />
+        ) : editorMode === "relation" ? (
+          <RelationsWorkspace
+            relations={relations}
+            roles={projectRoles}
+            axsSource={axsSource}
+            onSave={saveRelationsMeta}
+          />
+        ) : editorMode === "world" ? (
+          project && id ? (
+            <WorldWorkspace
+              projectId={id}
+              project={project}
+              projectRoles={projectRoles}
+              showToast={editor.showToast}
+            />
+          ) : (
+            <p className="py-20 text-center text-sm text-ink-muted">工程载入中...</p>
+          )
+        ) : editorMode === "manuscript" ? (
+          project && id ? (
+            <ManuscriptWorkspace
+              projectId={id}
+              project={project}
+              projectRoles={projectRoles}
+              showToast={editor.showToast}
+              onOpenBeat={editor.openBeatInFlow}
+            />
+          ) : (
+            <p className="py-20 text-center text-sm text-ink-muted">工程载入中...</p>
+          )
         ) : (
           <FlowWorkspace editor={editor} />
         )

@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { start, proceed, choose, restore, StoryRuntime } from "./engine";
+import { emptyRelationsMeta } from "./relationMeta";
+import { emptyWorld } from "./world";
 import type { StoryPackage } from "./ir";
 
 /** 显式 to 分支 + 演出指令 + 效果 的样例包 */
@@ -47,6 +49,47 @@ function explicitBranchPackage(): StoryPackage {
 }
 
 describe("engine — 演出与显式分支", () => {
+  it("map goto 在运行时切换地点，并作为演出指令交给渲染器", () => {
+    const pkg: StoryPackage = {
+      ...explicitBranchPackage(),
+      world: {
+        ...emptyWorld(),
+        pages: [
+          { id: "p1", name: "港", parentPageId: null, image: null, kind: "region", defaultZoom: 1 },
+        ],
+        places: [
+          {
+            id: "shop", pageId: "p1", name: "店", kind: "shop", x: 0.5, y: 0.5,
+            regionIds: [], summary: "", sceneRefs: [], characterRefs: [],
+            ambience: null, bgm: null, unlockCondition: null, icon: null,
+          },
+        ],
+      },
+    };
+    pkg.beats[0]!.script.unshift({ op: "map", action: "goto", target: "店" });
+    const { state, view } = start(pkg);
+    expect(state.map).toMatchObject({ currentPlaceId: "shop", pageId: "p1" });
+    expect(state.map?.unlockedPlaceIds).toContain("shop");
+    expect(view.directives[0]).toMatchObject({ op: "map", action: "goto", target: "店" });
+  });
+
+  it("start 把关系注册表的初值写进运行时（后续增量有基准）", () => {
+    const pkg: StoryPackage = {
+      ...explicitBranchPackage(),
+      relations: {
+        ...emptyRelationsMeta(),
+        pairs: [
+          { id: "c1.player", from: "c1", to: "player", initial: { trust: 2 }, notes: "" },
+        ],
+      },
+    };
+    const { state } = start(pkg);
+    expect(state.vars.relationships.c1?.player).toMatchObject({
+      closeness: 1,
+      trust: 2,
+    });
+  });
+
   it("start 累积演出指令直到第一个 say", () => {
     const { view } = start(explicitBranchPackage());
     expect(view.waiting).toBe("say");

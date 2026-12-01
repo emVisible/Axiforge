@@ -8,7 +8,7 @@
 
 v1.0「演绎内核」的对象是「散文/粗写 → AXS 演出脚本」这条 AI 通路。
 
-**先记一处自我纠正**：本 ADR 初稿断言「后端 AI 能力齐备但产品里摸不到，`llm/router.py` 只有 `/health`」——**错了**。真实通路在 narrative 路由上：`@editor_ai_router.post("/prose-to-script")`（`backend/app/domains/narrative/router.py:358`）与 `"/prose-to-axs"`（`:371`），前缀 `/api/v1/editor/ai`，由 `apps/web/src/shared/api/ai.ts:6,20` 封装，并有**两个活的用户入口**：`ScriptEditor.tsx:110`（AI 草稿，替换/追加脚本）与 `StoryEditPage.tsx:125`（传记 → AXS 草稿）。误判起因是扫描面只取了 `llm/` 目录，没扫 `narrative/router.py`。
+**先记一处自我纠正**：本 ADR 初稿断言「后端 AI 能力齐备但产品里摸不到，`llm/router.py` 只有 `/health`」——**错了**。真实通路在 narrative 路由上：`@editor_ai_router.post("/prose-to-script")`（`backend/app/domains/narrative/router.py`）与 `"/prose-to-axs"`（`:371`），前缀 `/api/v1/editor/ai`，由 `旧 AI 客户端（已删除）` 封装，并有**两个活的用户入口**：`ScriptEditor.tsx:110`（AI 草稿，替换/追加脚本）与 `StoryEditPage.tsx:125`（传记 → AXS 草稿）。误判起因是扫描面只取了 `llm/` 目录，没扫 `narrative/router.py`。（2026-11-25：这些 AI 通路已按 ADR-031 全部移除，本段保留作历史。）
 
 所以问题不是「通路没接」，而是**通路早已接通、产物却是另一种语言**：
 
@@ -17,24 +17,24 @@ v1.0「演绎内核」的对象是「散文/粗写 → AXS 演出脚本」这条
 | canonical 语法由 ADR-016 规定为 `@` 前缀指令，且明确「纯文本行 → 旁白」 | `docs/ADR/016-axs-narrative-language.md:21,27,28`；该文件内 `【` 出现 **0 次** |
 | `packages/axs` 的实现与 ADR-016 一致 | `parse.ts:234-318`（12 条指令）、`print.ts:85-140`；`parse.ts` 与 `print.ts` 内 `【` 各 **0 次** |
 | **Python 侧完全不认识 canonical 语法** | 扫描面 `backend/app/**/*.py`，grep `@bg` / `@show` / `startswith("@")` **零命中** |
-| 规则引擎把舞台指令发射成中文括号形态，并以「AXS」名义交回前端 | `ai_draft.py:99` `【背景 x】`、`:101` `【音乐 x】`、`:108` `【转场 fade】`、`:110` `【特效 flash】`；`StoryEditPage.tsx:133` 将其放进「AXS 草稿」面板、`:142` 提供复制到剪贴板 |
-| 提示词教模型输出该方言，是为了让 Python 自己能读回来 | `prompts.py:30`；回读发生在 `llm/service.py:105-107`——**仅当 source ≠ rules** 时用 `axs_to_script()` 解析模型文本 |
-| `axs_to_script()` 是第二个解析器 | `ai_draft.py:127-141`：自剥 `*…*`（`:137-138`）、自跳 `#`（`:135-136`）、复用散文正则 |
+| 规则引擎把舞台指令发射成中文括号形态，并以「AXS」名义交回前端 | `旧 AI 草稿（已删除）` `【背景 x】`、`:101` `【音乐 x】`、`:108` `【转场 fade】`、`:110` `【特效 flash】`；`StoryEditPage.tsx:133` 将其放进「AXS 草稿」面板、`:142` 提供复制到剪贴板 |
+| 提示词教模型输出该方言，是为了让 Python 自己能读回来 | `prompts.py:30`；回读发生在 `旧 LLM 服务（已删除）`——**仅当 source ≠ rules** 时用 `axs_to_script()` 解析模型文本 |
+| `axs_to_script()` 是第二个解析器 | `旧 AI 草稿（已删除）`：自剥 `*…*`（`:137-138`）、自跳 `#`（`:135-136`）、复用散文正则 |
 
 根因因此比「方言不统一」更具体：**Python 没有 canonical AXS 解析器**，于是 `【】` 被造出来充当「模型 ↔ Python」的私有交换格式——提示词教它、`axs_to_script` 读它、`script_to_axs` 写它，自成一个闭环。缺陷出在这个闭环**越过了边界**：同一份文本以「AXS 草稿」的名义交给用户，而产品真正用的 AXS（`parseAxs`，见 `MiniAxsEditor.tsx:28`）读不了它。
 
 必须分清两侧，否则会误伤合法用法：
 
-- **输入侧的 `【旁白：…】` 是散文速记，正当，本 ADR 不废除。** `ScriptEditor.tsx:179-188` 的帮助文案标题写的是「粘贴散文/大纲。格式：…」，教的正是 `_STAGE_RE`（`ai_draft.py:10`）与 `_SPEAKER_RE`（`:9`）能读的输入；`biographyToProse`（`apps/web/src/features/writer/lib/storyToAxs.ts:4-5`）把传记 markdown 转成同一种输入。
+- **输入侧的 `【旁白：…】` 是散文速记，正当，本 ADR 不废除。** `ScriptEditor.tsx:179-188` 的帮助文案标题写的是「粘贴散文/大纲。格式：…」，教的正是 `_STAGE_RE`（`旧 AI 草稿（已删除）`）与 `_SPEAKER_RE`（`:9`）能读的输入；`biographyToProse`（`旧传记转换（已删除）`）把传记 markdown 转成同一种输入。
 - **输出侧的 `【】` 才是缺陷**：它以 AXS 之名产出，却不是 AXS。
 
-后果不是「解析失败」而是**静默降级**。canonical 的分派兜底是：`@` 前缀走指令（`parse.ts:142`（`@` 分派；2026-10-01 行号随三次搬家更新））、`\` 前缀走转义旁白（`:297`）、含 ASCII 冒号走对白（`:303`）、**其余一律当旁白**（`:312`）。于是用户若把「AXS 草稿」原样粘进文本轨：`【背景 教堂】` 变成读给玩家听的旁白；`角色：台词`（提示词教的全角冒号，对白正则 `:334` 只认 ASCII）连说话人一起丢；`*旁白文本*`（`ai_draft.py:97`）星号留在正文。**三条都不产生 diagnostic**，能过所有测试。
+后果不是「解析失败」而是**静默降级**。canonical 的分派兜底是：`@` 前缀走指令（`parse.ts:142`（`@` 分派；2026-10-01 行号随三次搬家更新））、`\` 前缀走转义旁白（`:297`）、含 ASCII 冒号走对白（`:303`）、**其余一律当旁白**（`:312`）。于是用户若把「AXS 草稿」原样粘进文本轨：`【背景 教堂】` 变成读给玩家听的旁白；`角色：台词`（提示词教的全角冒号，对白正则 `:334` 只认 ASCII）连说话人一起丢；`*旁白文本*`（`旧 AI 草稿（已删除）`）星号留在正文。**三条都不产生 diagnostic**，能过所有测试。
 
 ## AXS 方言对照表（逐指令，行号可点验）
 
 > 本表记录的是**决策时**的实态（ADR 的惯例是保留判断依据的原貌，不改写历史）。M1 落地后，「`ai_draft` 写」一列的 `【】` 形态已停止产出，回读列的 `axs_to_script` 已删除；「`ai_draft` 读」的输入侧速记按决策 1 **原样保留**。
 
-规范出处：[ADR-016](./016-axs-narrative-language.md) `:21,27,28`。解析 `packages/axs/src/parse.ts`，发射 `packages/axs/src/print.ts`，规则引擎 `backend/app/domains/narrative/ai_draft.py`，提示词 `backend/app/domains/llm/prompts.py`。
+规范出处：[ADR-016](./016-axs-narrative-language.md) `:21,27,28`。解析 `packages/axs/src/parse.ts`，发射 `packages/axs/src/print.ts`，规则引擎 `backend/app/domains/narrative/旧 AI 草稿（已删除）`，提示词 `backend/app/domains/旧提示词服务（已删除）`。
 
 | 语义 | canonical（解析 / 发射） | `ai_draft` 读 → 写 | `prompts` 教给模型 | 差异后果 |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ v1.0「演绎内核」的对象是「散文/粗写 → AXS 演出脚本」这条
 > 今天起 TS 侧对不在集合里的取值给 warning（语义不变），集合作为常量落在这三个文件里可读。
 
 > **补记 2026-10-01（同日第二处严格度差异）：空说话人的 `say` 在两端的发射结果不同**
-> Python 的 `script_to_axs` 在 `speaker` 缺失时补 `default_speaker`（`ai_draft.py:109`，默认「旁白」），产物是 `旁白: 台词`；
+> Python 的 `script_to_axs` 在 `speaker` 缺失时补 `default_speaker`（`旧 AI 草稿（已删除）`，默认「旁白」），产物是 `旁白: 台词`；
 > TS 的 `printAxs` 过去既不补名字、也不改形状，直接印成 `: 台词`——**那一行解析器读不回来**，回读会整行降级成旁白并把冒号留在正文里。
 > 现在 TS 按旁白那一支印出去（播放端本来就不显示空说话人的名字，见 ADR-016 质量要求的补条），
 > 于是差异收敛成："Python 会给一个可见的默认名字，TS 不会"。桌面是唯一发布目标（ADR-029），本 ADR 认 TS 这条为 canonical；
@@ -80,9 +80,9 @@ v1.0「演绎内核」的对象是「散文/粗写 → AXS 演出脚本」这条
 
 ## 决策
 
-**1. canonical 语法的唯一权威 = ADR-016 的规范文本 + `packages/axs` 的实现。** `ai_draft.py` 的**输出侧**停止产出 `【】` 方言，`prompts.py` 改教 canonical 语法；方言不进入 canonical 解析器。**输入侧的 `【旁白：…】` 散文速记原样保留**（UI 帮助文案与 `biographyToProse` 依赖它）——本 ADR 废除的是「`【】` 享有 AXS 身份」，不是「作者可以用括号写舞台提示」。
+**1. canonical 语法的唯一权威 = ADR-016 的规范文本 + `packages/axs` 的实现。** `旧 AI 草稿（已删除）` 的**输出侧**停止产出 `【】` 方言，`prompts.py` 改教 canonical 语法；方言不进入 canonical 解析器。**输入侧的 `【旁白：…】` 散文速记原样保留**（UI 帮助文案与 `biographyToProse` 依赖它）——本 ADR 废除的是「`【】` 享有 AXS 身份」，不是「作者可以用括号写舞台提示」。
 
-**2. 演绎内核的真相源落在 TS，Python 只保留远程模型适配壳。** 散文→指令序列的规则实现归 `packages/axs`。附带一条**硬依赖**：`llm/service.py:105-107` 那条「用 `axs_to_script()` 把模型文本读回 IR」的路径必须同时废除——因为 Python 读不了 canonical（零 `@` 指令认知），若只改发射器，LLM 路径会**静默把所有指令读成旁白**，比现状更糟。正确的替换是端点返回 canonical 文本，由前端 `parseAxs` 解析（这已经是产品自己的解析器，`MiniAxsEditor.tsx:28` 在用）。`axs_to_script()` 随之删除。双端等价由**一份共享 golden 向量**（`testdata/axs-draft/*.json`：输入散文 → 期望 canonical 文本）约束，两端 runner 各跑同一批——沿用编译器 TS/Python golden 已验证过的机制形态（`packages/core` golden 6/6）。向量只描述「输入→输出」，任何一端不得把向量内容当实现复制。
+**2. 演绎内核的真相源落在 TS，Python 只保留远程模型适配壳。** 散文→指令序列的规则实现归 `packages/axs`。附带一条**硬依赖**：`旧 LLM 服务（已删除）` 那条「用 `axs_to_script()` 把模型文本读回 IR」的路径必须同时废除——因为 Python 读不了 canonical（零 `@` 指令认知），若只改发射器，LLM 路径会**静默把所有指令读成旁白**，比现状更糟。正确的替换是端点返回 canonical 文本，由前端 `parseAxs` 解析（这已经是产品自己的解析器，`MiniAxsEditor.tsx:28` 在用）。`axs_to_script()` 随之删除。双端等价由**一份共享 golden 向量**（`testdata/axs-draft/*.json`：输入散文 → 期望 canonical 文本）约束，两端 runner 各跑同一批——沿用编译器 TS/Python golden 已验证过的机制形态（`packages/core` golden 6/6）。向量只描述「输入→输出」，任何一端不得把向量内容当实现复制。
 
 **3. AI 产物只进建议面，作者采纳才落文**，采纳动作经既有 Transaction/Journal（单步 undo 回到采纳前字节）。理由：ADR-016 承诺文本是真相源，而宪章要求「文本可为真相源时须写明冲突策略」。
 
@@ -101,7 +101,7 @@ v1.0「演绎内核」的对象是「散文/粗写 → AXS 演出脚本」这条
 
 **代价与欠账（不在本版假装清掉）**
 
-1. `ai_draft.py` 的方言只有 5 种舞台形态（背景/音乐/旁白/转场/特效），canonical 有 12 条指令。`@se` `@voice` `@wait` `@camera` `@show` `@hide` `@move` 与 `->` 跳转在规则路径上**完全缺席**——其中 `@camera`（镜头语言）正是「演出上限」最吃的一层。M1 不承诺离线也能出镜头，这部分要等 TS 内核补齐。
+1. `旧 AI 草稿（已删除）` 的方言只有 5 种舞台形态（背景/音乐/旁白/转场/特效），canonical 有 12 条指令。`@se` `@voice` `@wait` `@camera` `@show` `@hide` `@move` 与 `->` 跳转在规则路径上**完全缺席**——其中 `@camera`（镜头语言）正是「演出上限」最吃的一层。M1 不承诺离线也能出镜头，这部分要等 TS 内核补齐。
 2. 现存硬编码语义：`bgm` 的 `loop=True`（`:48`）、`transition` 的 `ms=500`（`:52`）、`fx` 的 `ms=600`（`:54`）。迁移时默认**保留现值**，不同步参数化——否则一次方言修复会顺带改演出语义（铁律 3 单维度变更）。
-3. **存量内容是否依赖 `【】`：已实测，不依赖**。扫描面 `backend/app`、`apps/web/src`、`apps/web/public/seeds/*`：`ai_draft.py` 只剩 `_STAGE_RE`（输入侧，刻意保留）与一行说明文字；`ScriptEditor`/`storyToAxs`/`promptRenderer` 的 `【】` 全部是**输入**速记或 UI 文案；三个随包 `.axsp` 内层各 2 处 `【` 均为工程标题「【示范】…」而非舞台指令。停发方言因此不改变任何既有读取结果。
+3. **存量内容是否依赖 `【】`：已实测，不依赖**。扫描面 `backend/app`、`apps/web/src`、`apps/web/public/seeds/*`：`旧 AI 草稿（已删除）` 只剩 `_STAGE_RE`（输入侧，刻意保留）与一行说明文字；`ScriptEditor`/`storyToAxs`/`promptRenderer` 的 `【】` 全部是**输入**速记或 UI 文案；三个随包 `.axsp` 内层各 2 处 `【` 均为工程标题「【示范】…」而非舞台指令。停发方言因此不改变任何既有读取结果。
 4. 全角冒号导致的静默旁白仍是作者体验陷阱，按决策 1 不靠放宽解析解决，另立 lint 诊断欠账。

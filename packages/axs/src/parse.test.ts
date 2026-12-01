@@ -85,6 +85,15 @@ describe("parseAxs basics", () => {
     });
   });
 
+  it("结束拍不自动连到文件里的下一拍", () => {
+    const doc = parseAxs(`# 结局 [ending: 完]
+旁白
+
+# 尾声
+旁白`);
+    expect(doc.edges.some((e) => e.from === doc.beats[0]!.id)).toBe(false);
+  });
+
   it("parses explicit jump overriding sequential edge", () => {
     const doc = parseAxs(`# A
 -> B

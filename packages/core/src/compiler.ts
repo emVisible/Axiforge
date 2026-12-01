@@ -1,12 +1,8 @@
 /**
  * StoryCompiler TS 版（ADR-008 桥1 · ADR-024 决策 5）
- *
- * 与 backend/app/domains/narrative/compiler.py 语义逐条对齐（金样本验收：
- * src/__golden__/ 目录：input.json → compileStory → 逐字段等于 expected.json）。
+ * 与 backend/app/domains/narrative/compiler.py 语义逐条对齐；金样本在 src/__golden__/。
  * Python 编译器保留为对照基准；本实现使桌面端断网编译/试玩成为可能。
- *
- * 输入为 L4 存储态同构形状（与 StorageProvider 的 ProjectBundle 对齐），
- * 场景/道具资产由调用方预解析后注入（对应 Python 侧的 DB 预取）。
+ * 输入为 L4 存储态形状；场景/道具资产由调用方预解析注入（对应 Python 侧的 DB 预取）。
  */
 
 import type {
@@ -23,6 +19,8 @@ import type {
   StoryPackage,
   Transition,
 } from "./ir";
+import { relationCompileContext } from "./relationMeta";
+import { worldFromPlayMeta } from "./world";
 
 // ============================================================
 // 编译器输入（存储态同构；JSON 列以 Record 透传）
@@ -123,6 +121,7 @@ const INSTRUCTION_FIELDS: Record<string, string[]> = {
   fx: ["op", "effect", "ms"],
   wait: ["op", "ms"],
   choice: ["op", "options"],
+  map: ["op", "action", "target"],
 };
 
 function normalizeInstruction(raw: unknown): Instruction | null {
@@ -316,6 +315,8 @@ export function compileStory(input: CompilerProjectInput): StoryPackage {
     });
   }
 
+  const relationCtx = relationCompileContext(input.playMeta, nameToId);
+
   // --- 节点查找表（插入序）+ 出边表 + 入边集合 ---
   const allNodes = new Map<string, WorkingNode>();
   const sceneById = new Map(input.scenes.map((s) => [s.id, s]));
@@ -324,7 +325,7 @@ export function compileStory(input: CompilerProjectInput): StoryPackage {
     allNodes.set(n.id, {
       id: n.id,
       stageId: n.stageId ?? null,
-      narrative: n.narrativeData ?? {},
+      narrative: relationCtx.narrative(n.narrativeData ?? {}),
       sortOrder: n.sortOrder ?? 0,
     });
     if (n.stageId) {
@@ -338,7 +339,7 @@ export function compileStory(input: CompilerProjectInput): StoryPackage {
         allNodes.set(n.id, {
           id: n.id,
           stageId: n.stageId ?? scene.id,
-          narrative: n.narrativeData ?? {},
+          narrative: relationCtx.narrative(n.narrativeData ?? {}),
           sortOrder: n.sortOrder ?? 0,
         });
         nodeScene.set(n.id, scene);
@@ -349,7 +350,8 @@ export function compileStory(input: CompilerProjectInput): StoryPackage {
   const edgesBySource = new Map<string, CompilerEdgeInput[]>();
   const nodesWithIncoming = new Set<string>();
   const transitions: Transition[] = [];
-  for (const e of input.edges) {
+  for (const edge of input.edges) {
+    const e = relationCtx.edge(edge);
     const list = edgesBySource.get(e.sourceNodeId) ?? [];
     list.push(e);
     edgesBySource.set(e.sourceNodeId, list);
@@ -390,8 +392,7 @@ export function compileStory(input: CompilerProjectInput): StoryPackage {
 
   const startBeatId = pickStartBeat(allNodes, nodesWithIncoming, edgesBySource);
 
-  const glossary = buildGlossary(input.playMeta);
-
+  const glossary = buildGlossary(input.playMeta); const world = worldFromPlayMeta(input.playMeta);
   const profiles: CharacterProfile[] = [];
   const seenProfile = new Set<string>();
   for (const role of input.roles) {
@@ -415,10 +416,7 @@ export function compileStory(input: CompilerProjectInput): StoryPackage {
     });
   }
 
-  const codexScope = [
-    ...new Set(input.roles.map((r) => r.characterRefId).filter((r) => r)),
-  ];
-
+  const codexScope = [...new Set(input.roles.map((r) => r.characterRefId).filter((r) => r))];
   return {
     irVersion: 1,
     projectId: input.id,
@@ -433,5 +431,7 @@ export function compileStory(input: CompilerProjectInput): StoryPackage {
     glossary,
     characterProfiles: profiles,
     codexScope,
+    relations: relationCtx.relations,
+    ...(world ? { world } : {}),
   };
 }

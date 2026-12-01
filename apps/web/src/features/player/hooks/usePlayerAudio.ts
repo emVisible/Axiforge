@@ -2,8 +2,12 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { StoryView } from "@axiforge/core";
 
 import { getImageUrl } from "@/shared/lib/imageUrl";
-import type { PlayerSettings } from "@/shared/lib/playerSettings";
-import { resolveAudioGroup, type AudioBus } from "@/shared/storage/audioCatalog";
+import { layerVolume, type PlayerSettings } from "@/shared/lib/playerSettings";
+import {
+  audioLayerKey,
+  resolveAudioGroup,
+  type AudioBus,
+} from "@/shared/storage/audioCatalog";
 import { layerGain } from "../lib/audioMix";
 import { extractOneShots } from "../lib/stage";
 
@@ -32,6 +36,8 @@ interface BgmLayer {
   audio: HTMLAudioElement;
   base: number;
   bus: AudioBus;
+  /** 组合层覆盖键；自定义单曲为 null */
+  key: string | null;
 }
 
 /**
@@ -53,7 +59,10 @@ export function usePlayerAudio(
 
   const applyVolumes = useCallback(() => {
     for (const layer of layersRef.current) {
-      layer.audio.volume = layer.base * layerGain(layer.bus, settingsRef.current, duckedRef.current);
+      layer.audio.volume =
+        layer.base *
+        layerVolume(settingsRef.current, layer.key) *
+        layerGain(layer.bus, settingsRef.current, duckedRef.current);
     }
     const ambience = ambienceRef.current;
     if (ambience) {
@@ -123,10 +132,15 @@ export function usePlayerAudio(
       }
 
       const group = resolveAudioGroup(track);
-      const specs: { src: string; base: number; bus: AudioBus }[] = group
-        ? group.layers.map((layer) => ({ src: layer.src, base: layer.volume, bus: layer.bus }))
+      const specs: { src: string; base: number; bus: AudioBus; key: string | null }[] = group
+        ? group.layers.map((layer) => ({
+            src: layer.src,
+            base: layer.volume,
+            bus: layer.bus,
+            key: audioLayerKey(group, layer),
+          }))
         : track
-          ? [{ src: track, base: 1, bus: "music" }]
+          ? [{ src: track, base: 1, bus: "music", key: null }]
           : [];
 
       for (const spec of specs) {
@@ -139,9 +153,16 @@ export function usePlayerAudio(
           void audio.play().catch(() => {});
           fadeTo(
             audio,
-            spec.base * layerGain(spec.bus, settingsRef.current, duckedRef.current),
+            spec.base *
+              layerVolume(settingsRef.current, spec.key) *
+              layerGain(spec.bus, settingsRef.current, duckedRef.current),
           );
-          layersRef.current.push({ audio, base: spec.base, bus: spec.bus });
+          layersRef.current.push({
+            audio,
+            base: spec.base,
+            bus: spec.bus,
+            key: spec.key,
+          });
         } catch {
           /* 忽略单层失败，不阻塞其它层 */
         }
@@ -194,7 +215,7 @@ export function usePlayerAudio(
 
   useEffect(() => {
     applyVolumes();
-  }, [settings.bgmVolume, settings.ambienceVolume, applyVolumes]);
+  }, [settings.bgmVolume, settings.ambienceVolume, settings.layerVolumes, applyVolumes]);
 
   useEffect(
     () => () => {

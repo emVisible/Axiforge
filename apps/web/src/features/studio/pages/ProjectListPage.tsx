@@ -29,8 +29,10 @@ import { PROJECT_WORKFLOW } from "@/shared/lib/workflowSteps";
 import { projectApi } from "@/shared/api/editor";
 import { OFFICIAL_STORIES } from "@/shared/storage/officialStories";
 import { usePagedList } from "@/shared/hooks/usePagedList";
+import { useProjectWorldBindings, useWorlds } from "@/shared/hooks/useWorlds";
 import ProjectLibraryGrid from "../components/ProjectLibraryGrid";
 import TemplateProjectGrid from "../components/TemplateProjectGrid";
+import ProjectContentSearch from "../components/ProjectContentSearch";
 import NewProjectDialog from "../components/NewProjectDialog";
 
 const MECHANISMS = [
@@ -61,6 +63,7 @@ export default function ProjectListPage() {
   const [opError, setOpError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [filterMeta, setFilterMeta] = useState(false);
+  const [contentSearch, setContentSearch] = useState(false);
   const navigate = useNavigate();
 
   const { data: projects, isLoading, error } = useProjects(
@@ -68,6 +71,15 @@ export default function ProjectListPage() {
   );
   const createProject = useCreateProject();
   const deleteProject = useDeleteProject();
+  const projectIds = (projects ?? []).map((project) => project.id);
+  const { data: worlds = [] } = useWorlds();
+  const { data: projectBindings = {} } = useProjectWorldBindings(projectIds);
+  const worldNames = new Map(worlds.map((world) => [world.id, world.title]));
+  const projectWorldNames = new Map(
+    Object.entries(projectBindings)
+      .map(([projectId, binding]) => [projectId, worldNames.get(binding.worldId)] as const)
+      .filter((entry): entry is readonly [string, string] => Boolean(entry[1])),
+  );
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search), 300);
@@ -257,6 +269,13 @@ export default function ProjectListPage() {
           ) : undefined
         }
       >
+        {localOnly && (
+          <FilterChip
+            label="正文"
+            active={contentSearch}
+            onClick={() => setContentSearch((value) => !value)}
+          />
+        )}
         {!localOnly && (
           <>
             <FilterChip
@@ -312,6 +331,12 @@ export default function ProjectListPage() {
         </p>
       )}
 
+      <ProjectContentSearch
+        query={debouncedSearch}
+        active={contentSearch && localOnly && tab === "my"}
+        onOpen={(projectId) => navigate(`/studio/projects/${projectId}`)}
+      />
+
       {tab === "template" ? (
         templates.length === 0 ? (
           <EmptyState
@@ -352,6 +377,7 @@ export default function ProjectListPage() {
           <ProjectLibraryGrid
             projects={paged.pageItems}
             officialStories={officialStories}
+            worldNames={projectWorldNames}
             page={paged.page}
             pageCount={paged.pageCount}
             total={paged.total}

@@ -10,7 +10,14 @@
  *   Memory / HTTP / SQLite 实现都必须全绿
  */
 
-import type { Instruction, Condition, Effect } from "@axiforge/core";
+import type {
+  Instruction,
+  Condition,
+  Effect,
+  ManuscriptDocument,
+  RelationsMeta,
+  WorldDocument,
+} from "@axiforge/core";
 
 // ------------------------------------------------------------
 // 结果与错误
@@ -86,6 +93,7 @@ import type {
   UnlockedAchievement,
   VisibilityScope,
 } from "./records";
+import type { WorldLibrary } from "./worldLibrary";
 
 export * from "./records";
 
@@ -94,6 +102,9 @@ export * from "./records";
 // ------------------------------------------------------------
 
 export interface StorageProvider {
+  /** 顶层世界库（World v2）；HTTP 后端尚无世界接口，故缺席而不是返回假成功 */
+  readonly worldLibrary?: WorldLibrary;
+
   /** 工程清单（无工程=空数组，非错误） */
   listProjects(): Promise<StorageResult<ProjectMeta[]>>;
 
@@ -119,6 +130,24 @@ export interface StorageProvider {
   saveNarrative(
     id: string,
     payload: NarrativePayload,
+  ): Promise<StorageResult<void>>;
+
+  /** 覆写关系注册表（null = 清空并回到默认两维） */
+  saveRelations(
+    id: string,
+    relations: RelationsMeta | null,
+  ): Promise<StorageResult<void>>;
+
+  /** 覆写世界志文档（null = 清空并视为没有地图） */
+  saveWorld(
+    id: string,
+    world: WorldDocument | null,
+  ): Promise<StorageResult<void>>;
+
+  /** 覆写稿本文档（null = 清空稿本） */
+  saveManuscript(
+    id: string,
+    manuscript: ManuscriptDocument | null,
   ): Promise<StorageResult<void>>;
 
   /**

@@ -4,11 +4,19 @@ import { MemoryStorageProvider } from "./memory";
 import { runStorageContractSuite } from "./contract";
 import { runStoragePoolContractSuite } from "./contractPools";
 import { runStorageAuthoringContractSuite } from "./contractAuthoring";
+import { runStorageManuscriptContractSuite } from "./contractManuscript";
+import { runStorageRelationsContractSuite } from "./contractRelations";
+import { runStorageWorldContractSuite } from "./contractWorld";
+import { runStorageWorldLibraryContractSuite } from "./contractWorldLibrary";
 import type { StoredNode } from "./types";
 
 runStorageContractSuite("Memory", () => new MemoryStorageProvider());
 runStoragePoolContractSuite("Memory", () => new MemoryStorageProvider());
 runStorageAuthoringContractSuite("Memory", () => new MemoryStorageProvider());
+runStorageRelationsContractSuite("Memory", () => new MemoryStorageProvider());
+runStorageWorldContractSuite("Memory", () => new MemoryStorageProvider());
+runStorageWorldLibraryContractSuite("Memory", () => new MemoryStorageProvider());
+runStorageManuscriptContractSuite("Memory", () => new MemoryStorageProvider());
 
 describe("Memory 实现的附加语义", () => {
   it("seedProject：Draft 快照可注入为工程（迁移/夹具通道）", async () => {

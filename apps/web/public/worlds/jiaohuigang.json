@@ -1,0 +1,1092 @@
+{
+  "version": 2,
+  "id": "world:official/jiaohuigang",
+  "title": "交汇港",
+  "logline": "一座被潮汐反复改写地图的港城；失物会回来，人未必。",
+  "access": "private",
+  "canon": {
+    "status": "canon",
+    "era": "潮汐历 47 年"
+  },
+  "entities": [
+    {
+      "id": "place:jiaohuigang/shop",
+      "kind": "place",
+      "subtype": "shop",
+      "name": "回声修复店",
+      "summary": "门边挂着黄铜铃的旧物修复店。",
+      "body": "晏纱的店，也是旧城区记忆的临时保管处。",
+      "tags": [
+        "旧城",
+        "修复",
+        "记忆"
+      ],
+      "color": "#8b7aa8",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/market",
+      "kind": "place",
+      "subtype": "town",
+      "name": "潮汐集市",
+      "summary": "退潮时才露出的石阶集市。",
+      "body": "涨潮前两小时开市，拾遗会在这里交换无人认领的旧物。",
+      "tags": [
+        "集市",
+        "退潮",
+        "拾遗会"
+      ],
+      "color": "#a98b5f",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/lighthouse",
+      "kind": "place",
+      "subtype": "ruin",
+      "name": "信号山 · 旧灯塔",
+      "summary": "能看见整片内海的旧信号台。",
+      "body": "三年前火灾的目击点；沈叔守着一盏不再为船指路的灯。",
+      "tags": [
+        "灯塔",
+        "信号",
+        "雨夜"
+      ],
+      "color": "#7c9b9a",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/station",
+      "kind": "place",
+      "subtype": "station",
+      "name": "旧站台",
+      "summary": "已经没有列车停靠的终点。",
+      "body": "三号站台在雨夜里仍然亮着灯，像在等一个不会下车的人。",
+      "tags": [
+        "站台",
+        "约定",
+        "雨"
+      ],
+      "color": "#8c9aa0",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/archive",
+      "kind": "place",
+      "subtype": "shop",
+      "name": "港务档案馆",
+      "summary": "港务局封存的潮汐档案。",
+      "body": "记录港口每一次改道与沉船，也记录谁被从地图上抹掉。",
+      "tags": [
+        "档案",
+        "港务局",
+        "秘密"
+      ],
+      "color": "#6f8790",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/clock-shop",
+      "kind": "place",
+      "subtype": "shop",
+      "name": "钟表铺",
+      "summary": "只修钟、不修表的旧铺子。",
+      "body": "地下书库的入口藏在钟表铺后间；老板只认潮汐时间。",
+      "tags": [
+        "时间",
+        "入口",
+        "旧城"
+      ],
+      "color": "#9b8a6a",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/library",
+      "kind": "place",
+      "subtype": "interior",
+      "name": "地下书库",
+      "summary": "退潮时打开的地下书库。",
+      "body": "晏纱母亲的录音带与旧港报纸藏在这里。",
+      "tags": [
+        "秘密",
+        "书库",
+        "录音带"
+      ],
+      "color": "#6b6f8f",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/shoals",
+      "kind": "place",
+      "subtype": "ruin",
+      "name": "外海浅滩",
+      "summary": "沉船白鹭号搁浅的地方。",
+      "body": "退潮时能走到船骨；有人说那里还有没有寄出的信。",
+      "tags": [
+        "外海",
+        "沉船",
+        "浅滩"
+      ],
+      "color": "#5d8f9b",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/marsh",
+      "kind": "place",
+      "subtype": "other",
+      "name": "盐沼带",
+      "summary": "盐雾苔与回声鸟的栖息地。",
+      "body": "地图上看起来是空白，实际上整片湿地都在移动。",
+      "tags": [
+        "生态",
+        "盐沼",
+        "回声鸟"
+      ],
+      "color": "#7f9277",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/counter",
+      "kind": "place",
+      "subtype": "interior",
+      "name": "柜台",
+      "summary": "旧物与票夹收在柜台旁。",
+      "body": "",
+      "tags": [
+        "店内"
+      ],
+      "color": null,
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/workbench",
+      "kind": "place",
+      "subtype": "interior",
+      "name": "工作台",
+      "summary": "修录音带与钟表的长桌。",
+      "body": "",
+      "tags": [
+        "店内",
+        "修复"
+      ],
+      "color": null,
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/records",
+      "kind": "place",
+      "subtype": "interior",
+      "name": "唱片架",
+      "summary": "一排受潮的旧唱片与录音带。",
+      "body": "",
+      "tags": [
+        "店内",
+        "声音"
+      ],
+      "color": null,
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "place:jiaohuigang/backdoor",
+      "kind": "place",
+      "subtype": "interior",
+      "name": "后门",
+      "summary": "通向后巷的窄门。",
+      "body": "",
+      "tags": [
+        "店内",
+        "后巷"
+      ],
+      "color": null,
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "region:jiaohuigang/old-town",
+      "kind": "region",
+      "subtype": null,
+      "name": "潮汐旧城区",
+      "summary": "涨潮时会被水没过的石阶与旧仓。",
+      "body": "旧城沿着内海斜坡生长，街道在退潮时多出一倍。",
+      "tags": [
+        "旧城",
+        "潮汐"
+      ],
+      "color": "#8b9eaa",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "region:jiaohuigang/inland-sea",
+      "kind": "region",
+      "subtype": null,
+      "name": "内海航道",
+      "summary": "对外联系的航道与旧站台。",
+      "body": "",
+      "tags": [
+        "内海",
+        "航道"
+      ],
+      "color": "#6f9aa5",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "region:jiaohuigang/salt-marsh",
+      "kind": "region",
+      "subtype": null,
+      "name": "盐沼带",
+      "summary": "地图边缘不断移动的湿地。",
+      "body": "",
+      "tags": [
+        "盐沼",
+        "生态"
+      ],
+      "color": "#7f9277",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "faction:jiaohuigang/harbor-authority",
+      "kind": "faction",
+      "subtype": null,
+      "name": "港务局",
+      "summary": "负责航道、档案与“稳定”的机构。",
+      "body": "他们相信地图必须只有一个版本。",
+      "tags": [
+        "权力",
+        "档案",
+        "航道"
+      ],
+      "color": "#8a6a4f",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "faction:jiaohuigang/pickers",
+      "kind": "faction",
+      "subtype": null,
+      "name": "拾遗会",
+      "summary": "在退潮集市交换失物的人。",
+      "body": "没有人知道会长是谁，但每个人都知道暗号。",
+      "tags": [
+        "集市",
+        "失物",
+        "旧城"
+      ],
+      "color": "#9b7b4f",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "faction:jiaohuigang/keepers",
+      "kind": "faction",
+      "subtype": null,
+      "name": "灯守人",
+      "summary": "守着旧灯塔与旧站台的人。",
+      "body": "灯守人不属于港务局，也不属于拾遗会。",
+      "tags": [
+        "灯塔",
+        "守夜"
+      ],
+      "color": "#6e8f8c",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "culture:jiaohuigang/rain-bell",
+      "kind": "culture",
+      "subtype": null,
+      "name": "雨钟节",
+      "summary": "每年第一场雨，旧城会敲响所有黄铜铃。",
+      "body": "",
+      "tags": [
+        "节日",
+        "雨",
+        "铃"
+      ],
+      "color": "#a68a63",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "culture:jiaohuigang/tide-funeral",
+      "kind": "culture",
+      "subtype": null,
+      "name": "潮汐葬仪",
+      "summary": "把逝者的旧物交给退潮。",
+      "body": "",
+      "tags": [
+        "葬仪",
+        "海",
+        "旧物"
+      ],
+      "color": "#6e8790",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "religion:jiaohuigang/tide-echo",
+      "kind": "religion",
+      "subtype": null,
+      "name": "潮汐回响",
+      "summary": "相信失物会在雨夜回到原处的地方信念。",
+      "body": "不是教会，更像一种不写在纸上的约定。",
+      "tags": [
+        "信念",
+        "潮汐",
+        "失物"
+      ],
+      "color": "#7c8fa8",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "ecology:jiaohuigang/salt-moss",
+      "kind": "ecology",
+      "subtype": null,
+      "name": "盐雾苔",
+      "summary": "只在退潮后的石阶上生长。",
+      "body": "",
+      "tags": [
+        "植物",
+        "盐沼"
+      ],
+      "color": "#748d6f",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "ecology:jiaohuigang/echo-bird",
+      "kind": "ecology",
+      "subtype": null,
+      "name": "回声鸟",
+      "summary": "会模仿旧日声音的海鸟。",
+      "body": "",
+      "tags": [
+        "动物",
+        "声音",
+        "盐沼"
+      ],
+      "color": "#7e9a9c",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "event:jiaohuigang/fire",
+      "kind": "event",
+      "subtype": null,
+      "name": "三年前站台火灾",
+      "summary": "旧站台在雨夜里起火，档案被重新写过。",
+      "body": "",
+      "tags": [
+        "火灾",
+        "三年前",
+        "档案"
+      ],
+      "color": "#9b6658",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "event:jiaohuigang/wreck",
+      "kind": "event",
+      "subtype": null,
+      "name": "白鹭号沉没",
+      "summary": "一艘没有载客记录的船沉在外海浅滩。",
+      "body": "",
+      "tags": [
+        "沉船",
+        "白鹭号",
+        "外海"
+      ],
+      "color": "#5f7f8a",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "event:jiaohuigang/low-tide-market",
+      "kind": "event",
+      "subtype": null,
+      "name": "第一次退潮集市",
+      "summary": "拾遗会第一次在旧城石阶上交换失物。",
+      "body": "",
+      "tags": [
+        "集市",
+        "拾遗会"
+      ],
+      "color": "#a68a63",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "character:jiaohuigang/yansha",
+      "kind": "character",
+      "subtype": null,
+      "name": "晏纱",
+      "summary": "回声修复店的修复师，替别人保存记忆。",
+      "body": "她修旧物，也修录音带；唯独不修自己的过去。",
+      "tags": [
+        "角色",
+        "修复",
+        "记忆"
+      ],
+      "color": "#8b7aa8",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "character:jiaohuigang/shen",
+      "kind": "character",
+      "subtype": null,
+      "name": "沈叔",
+      "summary": "旧灯塔的守灯人，三年前火灾的目击者。",
+      "body": "他说话像潮汐表，准确、缓慢，不肯多说一句。",
+      "tags": [
+        "角色",
+        "灯塔",
+        "目击者"
+      ],
+      "color": "#7c9b9a",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "character:jiaohuigang/lin",
+      "kind": "character",
+      "subtype": null,
+      "name": "林雾",
+      "summary": "港务档案馆的年轻馆员。",
+      "body": "她想让档案回到该在的地方，但不确定那是哪里。",
+      "tags": [
+        "角色",
+        "档案",
+        "港务局"
+      ],
+      "color": "#8a9aa8",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "item:jiaohuigang/ticket",
+      "kind": "item",
+      "subtype": null,
+      "name": "旧票根",
+      "summary": "三年前雨夜的港口票根。",
+      "body": "",
+      "tags": [
+        "旧物",
+        "三年前"
+      ],
+      "color": "#b08a5b",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "item:jiaohuigang/tape",
+      "kind": "item",
+      "subtype": null,
+      "name": "受潮录音带",
+      "summary": "边缘泛白的录音带，录着三年前的雨声。",
+      "body": "",
+      "tags": [
+        "旧物",
+        "声音"
+      ],
+      "color": "#8f8a7c",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "item:jiaohuigang/bell",
+      "kind": "item",
+      "subtype": null,
+      "name": "黄铜铃",
+      "summary": "店门上的铃，火灾后唯一没被熔掉的东西。",
+      "body": "",
+      "tags": [
+        "旧物",
+        "铃"
+      ],
+      "color": "#b08a5b",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "item:jiaohuigang/key",
+      "kind": "item",
+      "subtype": null,
+      "name": "旧钥匙",
+      "summary": "能打开地下书库的铜钥匙。",
+      "body": "",
+      "tags": [
+        "旧物",
+        "秘密"
+      ],
+      "color": "#a68a63",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "item:jiaohuigang/tide-clock",
+      "kind": "item",
+      "subtype": null,
+      "name": "潮汐钟",
+      "summary": "把潮汐时间刻进齿轮的旧钟。",
+      "body": "",
+      "tags": [
+        "旧物",
+        "潮汐",
+        "时间"
+      ],
+      "color": "#8b806a",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "item:jiaohuigang/archive-badge",
+      "kind": "item",
+      "subtype": null,
+      "name": "档案铜牌",
+      "summary": "港务档案馆的旧身份牌。",
+      "body": "",
+      "tags": [
+        "档案",
+        "港务局"
+      ],
+      "color": "#9b7b4f",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "item:jiaohuigang/ledger",
+      "kind": "item",
+      "subtype": null,
+      "name": "潮汐账本",
+      "summary": "拾遗会记录失物与名字的账本。",
+      "body": "",
+      "tags": [
+        "账本",
+        "拾遗会"
+      ],
+      "color": "#a68a63",
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "lore:jiaohuigang/return",
+      "kind": "lore",
+      "subtype": null,
+      "name": "失物回流",
+      "summary": "交汇港的失物会在雨夜回到原处，但不一定回到原主。",
+      "body": "",
+      "tags": [
+        "传说",
+        "失物",
+        "雨"
+      ],
+      "color": null,
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    },
+    {
+      "id": "lore:jiaohuigang/station",
+      "kind": "lore",
+      "subtype": null,
+      "name": "没有终点的站台",
+      "summary": "旧站台的列车从不报终点。",
+      "body": "",
+      "tags": [
+        "传说",
+        "站台"
+      ],
+      "color": null,
+      "refs": {},
+      "audio": {},
+      "unlockCondition": null,
+      "icon": null
+    }
+  ],
+  "maps": [
+    {
+      "id": "map:jiaohuigang/world",
+      "title": "交汇港·世界图",
+      "scale": "world",
+      "parentMapId": null,
+      "variantOf": null,
+      "image": "/media/worlds/jiaohuigang/maps/world-atlas.jpg",
+      "source": "catalog",
+      "defaultZoom": 1,
+      "lenses": [
+        {
+          "id": "lens:physical",
+          "name": "地理",
+          "kind": "physical",
+          "layers": [
+            {
+              "id": "layer:base",
+              "name": "底图",
+              "visible": true,
+              "image": null,
+              "opacity": 1
+            }
+          ],
+          "legend": null
+        }
+      ],
+      "activeLensId": "lens:physical",
+      "pins": [
+        {
+          "id": "pin:jiaohuigang/city",
+          "entityId": "place:jiaohuigang/shop",
+          "x": 0.56,
+          "y": 0.38,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": "map:jiaohuigang/old-town",
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/shoals",
+          "entityId": "place:jiaohuigang/shoals",
+          "x": 0.22,
+          "y": 0.68,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/marsh",
+          "entityId": "place:jiaohuigang/marsh",
+          "x": 0.78,
+          "y": 0.61,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        }
+      ],
+      "routes": [
+        {
+          "id": "route:jiaohuigang/city-shoals",
+          "fromPinId": "pin:jiaohuigang/city",
+          "toPinId": "pin:jiaohuigang/shoals",
+          "kind": "sea",
+          "minutes": 35,
+          "label": "沿海岸南下",
+          "condition": null,
+          "toMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "route:jiaohuigang/city-marsh",
+          "fromPinId": "pin:jiaohuigang/city",
+          "toPinId": "pin:jiaohuigang/marsh",
+          "kind": "path",
+          "minutes": 50,
+          "label": "绕过盐沼",
+          "condition": null,
+          "toMapId": null,
+          "visibility": "reader"
+        }
+      ]
+    },
+    {
+      "id": "map:jiaohuigang/old-town",
+      "title": "潮汐旧城区",
+      "scale": "city",
+      "parentMapId": "map:jiaohuigang/world",
+      "variantOf": null,
+      "image": "/media/worlds/jiaohuigang/maps/old-town-atlas.jpg",
+      "source": "catalog",
+      "defaultZoom": 1,
+      "lenses": [
+        {
+          "id": "lens:physical",
+          "name": "地理",
+          "kind": "physical",
+          "layers": [
+            {
+              "id": "layer:base",
+              "name": "底图",
+              "visible": true,
+              "image": null,
+              "opacity": 1
+            }
+          ],
+          "legend": null
+        },
+        {
+          "id": "lens:jiaohuigang/faction",
+          "name": "势力",
+          "kind": "faction",
+          "layers": [
+            {
+              "id": "layer:jiaohuigang/faction",
+              "name": "势力注记",
+              "visible": true,
+              "image": null,
+              "opacity": 1
+            }
+          ],
+          "legend": "港务局、拾遗会与灯守人在旧城区的势力投影"
+        }
+      ],
+      "activeLensId": "lens:physical",
+      "pins": [
+        {
+          "id": "pin:jiaohuigang/shop",
+          "entityId": "place:jiaohuigang/shop",
+          "x": 0.43,
+          "y": 0.57,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": "map:jiaohuigang/shop",
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/market",
+          "entityId": "place:jiaohuigang/market",
+          "x": 0.64,
+          "y": 0.67,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/lighthouse",
+          "entityId": "place:jiaohuigang/lighthouse",
+          "x": 0.17,
+          "y": 0.22,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/station",
+          "entityId": "place:jiaohuigang/station",
+          "x": 0.26,
+          "y": 0.8,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/archive",
+          "entityId": "place:jiaohuigang/archive",
+          "x": 0.79,
+          "y": 0.5,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/clock-shop",
+          "entityId": "place:jiaohuigang/clock-shop",
+          "x": 0.56,
+          "y": 0.4,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/library",
+          "entityId": "place:jiaohuigang/library",
+          "x": 0.69,
+          "y": 0.35,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "secret"
+        },
+        {
+          "id": "pin:jiaohuigang/faction-harbor",
+          "entityId": "faction:jiaohuigang/harbor-authority",
+          "x": 0.79,
+          "y": 0.5,
+          "lensId": "lens:jiaohuigang/faction",
+          "layerId": "layer:jiaohuigang/faction",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/faction-pickers",
+          "entityId": "faction:jiaohuigang/pickers",
+          "x": 0.64,
+          "y": 0.67,
+          "lensId": "lens:jiaohuigang/faction",
+          "layerId": "layer:jiaohuigang/faction",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/faction-keepers",
+          "entityId": "faction:jiaohuigang/keepers",
+          "x": 0.17,
+          "y": 0.22,
+          "lensId": "lens:jiaohuigang/faction",
+          "layerId": "layer:jiaohuigang/faction",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        }
+      ],
+      "routes": [
+        {
+          "id": "route:jiaohuigang/shop-market",
+          "fromPinId": "pin:jiaohuigang/shop",
+          "toPinId": "pin:jiaohuigang/market",
+          "kind": "path",
+          "minutes": 6,
+          "label": "沿退潮石阶",
+          "condition": null,
+          "toMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "route:jiaohuigang/shop-clock",
+          "fromPinId": "pin:jiaohuigang/shop",
+          "toPinId": "pin:jiaohuigang/clock-shop",
+          "kind": "path",
+          "minutes": 4,
+          "label": "穿过旧巷",
+          "condition": null,
+          "toMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "route:jiaohuigang/market-station",
+          "fromPinId": "pin:jiaohuigang/market",
+          "toPinId": "pin:jiaohuigang/station",
+          "kind": "path",
+          "minutes": 8,
+          "label": "下到旧站台",
+          "condition": null,
+          "toMapId": null,
+          "visibility": "reader"
+        }
+      ]
+    },
+    {
+      "id": "map:jiaohuigang/shop",
+      "title": "回声修复店",
+      "scale": "interior",
+      "parentMapId": "map:jiaohuigang/old-town",
+      "variantOf": null,
+      "image": "/media/worlds/jiaohuigang/maps/shop-floor.jpg",
+      "source": "catalog",
+      "defaultZoom": 1,
+      "lenses": [
+        {
+          "id": "lens:physical",
+          "name": "地理",
+          "kind": "physical",
+          "layers": [
+            {
+              "id": "layer:base",
+              "name": "底图",
+              "visible": true,
+              "image": null,
+              "opacity": 1
+            }
+          ],
+          "legend": null
+        }
+      ],
+      "activeLensId": "lens:physical",
+      "pins": [
+        {
+          "id": "pin:jiaohuigang/counter",
+          "entityId": "place:jiaohuigang/counter",
+          "x": 0.45,
+          "y": 0.56,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/workbench",
+          "entityId": "place:jiaohuigang/workbench",
+          "x": 0.68,
+          "y": 0.3,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/records",
+          "entityId": "place:jiaohuigang/records",
+          "x": 0.79,
+          "y": 0.57,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "pin:jiaohuigang/backdoor",
+          "entityId": "place:jiaohuigang/backdoor",
+          "x": 0.36,
+          "y": 0.74,
+          "lensId": "lens:physical",
+          "layerId": "layer:base",
+          "icon": null,
+          "label": null,
+          "opensMapId": null,
+          "visibility": "reader"
+        }
+      ],
+      "routes": [
+        {
+          "id": "route:jiaohuigang/counter-workbench",
+          "fromPinId": "pin:jiaohuigang/counter",
+          "toPinId": "pin:jiaohuigang/workbench",
+          "kind": "path",
+          "minutes": 1,
+          "label": "绕过工作台",
+          "condition": null,
+          "toMapId": null,
+          "visibility": "reader"
+        },
+        {
+          "id": "route:jiaohuigang/counter-records",
+          "fromPinId": "pin:jiaohuigang/counter",
+          "toPinId": "pin:jiaohuigang/records",
+          "kind": "path",
+          "minutes": 1,
+          "label": "走到唱片架",
+          "condition": null,
+          "toMapId": null,
+          "visibility": "reader"
+        }
+      ]
+    }
+  ],
+  "stories": []
+}

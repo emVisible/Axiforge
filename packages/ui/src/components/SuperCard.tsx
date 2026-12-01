@@ -17,8 +17,8 @@ interface SuperCardProps {
   description?: string;
   /** 顶部媒体区：图片/插画/渐变。有 cover 时卡片变为封面卡 */
   cover?: ReactNode;
-  /** 封面比例：wide 固定高度；portrait 走 2:3，用于角色立绘 */
-  coverAspect?: "wide" | "portrait";
+  /** 封面比例：wide 固定高度；video 走 16:9；portrait 走 2:3，用于角色立绘 */
+  coverAspect?: "wide" | "video" | "portrait";
   /** 行内媒体：头像/图标 */
   leading?: ReactNode;
   badges?: ReactNode;
@@ -138,9 +138,11 @@ export default function SuperCard({
             "relative overflow-hidden",
             coverAspect === "portrait"
               ? "aspect-[2/3]"
-              : compact
-                ? "h-32"
-                : "h-36",
+              : coverAspect === "video"
+                ? "aspect-video"
+                : compact
+                  ? "h-32"
+                  : "h-36",
             t.cover,
           )}
         >

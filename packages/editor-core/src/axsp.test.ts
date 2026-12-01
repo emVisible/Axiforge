@@ -12,6 +12,7 @@ import {
   unpackAxsp,
   unpackAxspV1,
 } from "./axsp";
+import { emptyRelationsMeta, emptyWorld } from "@axiforge/core";
 import type { ProjectBundle, StorageResult, StoredCharacter } from "./storage/types";
 import { emptyProjectMetadata } from "./storage/types";
 
@@ -122,6 +123,81 @@ function zipRaw(projectJson: string): Uint8Array {
 }
 
 describe(".axsp 容器 v2", () => {
+  it("关系注册表随 project.json 往返", () => {
+    const project: ProjectBundle = {
+      ...bundle,
+      relations: {
+        ...emptyRelationsMeta(),
+        pairs: [
+          { id: "char-1.player", from: "char-1", to: "player", initial: { trust: 2 }, notes: "初见" },
+        ],
+      },
+    };
+    const packed = packAxsp({ project });
+    if (!packed.ok) throw new Error(detailOf(packed));
+    const unpacked = unpackAxsp(packed.data);
+    if (!unpacked.ok) throw new Error(detailOf(unpacked));
+    expect(unpacked.data.project.relations).toEqual(project.relations);
+  });
+
+  it("世界志随 project.json 往返", () => {
+    const project: ProjectBundle = {
+      ...bundle,
+      world: {
+        ...emptyWorld(),
+        pages: [
+          { id: "page:city", name: "交汇港", parentPageId: null, image: null, kind: "region", defaultZoom: 1 },
+        ],
+        places: [
+          {
+            id: "place:shop", pageId: "page:city", name: "回声修复店", kind: "shop",
+            x: 0.4, y: 0.6, regionIds: [], summary: "", sceneRefs: ["s1"],
+            characterRefs: ["char-1"], ambience: null, bgm: null,
+            unlockCondition: null, icon: null,
+          },
+        ],
+      },
+    };
+    const packed = packAxsp({ project });
+    if (!packed.ok) throw new Error(detailOf(packed));
+    const unpacked = unpackAxsp(packed.data);
+    if (!unpacked.ok) throw new Error(detailOf(unpacked));
+    expect(unpacked.data.project.world).toEqual(project.world);
+  });
+
+  it("稿本随 project.json 往返", () => {
+    const project: ProjectBundle = {
+      ...bundle,
+      manuscript: {
+        version: 1,
+        title: "回声稿本",
+        chapters: [
+          {
+            id: "ch1",
+            title: "第一章",
+            body: "雨停以后。",
+            beatId: "n1",
+            refs: [{ kind: "character", id: "char-1", label: "晏纱" }],
+            notes: [{ id: "n1", text: "慢一点", createdAt: "2026-11-28T00:00:00.000Z" }],
+            versions: [
+              {
+                id: "v1",
+                createdAt: "2026-11-28T00:00:00.000Z",
+                label: "初稿",
+                body: "雨停以后。",
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const packed = packAxsp({ project });
+    if (!packed.ok) throw new Error(detailOf(packed));
+    const unpacked = unpackAxsp(packed.data);
+    if (!unpacked.ok) throw new Error(detailOf(unpacked));
+    expect(unpacked.data.project.manuscript).toEqual(project.manuscript);
+  });
+
   it("pack → unpack：工程束、演员表、素材字节逐字段等价", () => {
     const packed = packAxsp({ project: bundle, characters: cast, assets });
     expect(packed.ok).toBe(true);
@@ -535,6 +611,32 @@ describe("collectAssetRefs", () => {
    * 这与本模块已有的不变量正好是镜像：已声明的素材必须真在包里，而这一条是 ref 已声明、字节没跟。
    * 与上面三条一起看才完整：**去重**仍然成立（同一 ref 只出现一次）。
    */
+  it("世界志的底图/图标/地点音频也进包；目录 id 与服务端路径不进", () => {
+    const withWorld: ProjectBundle = {
+      ...bundle,
+      world: {
+        ...emptyWorld(),
+        pages: [
+          { id: "page:city", name: "城", parentPageId: null, image: "assets/map.png", kind: "region", defaultZoom: 1 },
+        ],
+        places: [
+          {
+            id: "place:shop", pageId: "page:city", name: "店", kind: "shop",
+            x: 0.5, y: 0.5, regionIds: [], summary: "", sceneRefs: [], characterRefs: [],
+            ambience: "assets/amb.mp3", bgm: "bg:echo/interior", icon: "/media/icon.png",
+            unlockCondition: null,
+          },
+        ],
+      },
+    };
+    expect(collectAssetRefs(withWorld).sort()).toEqual([
+      "assets/amb.mp3",
+      "assets/bg/station.png",
+      "assets/bgm/main.mp3",
+      "assets/map.png",
+    ]);
+  });
+
   it("meta.coverImage 也要收集，且与服务端绝对路径区分开", () => {
     expect(
       collectAssetRefs({ ...bundle, meta: { ...bundle.meta, coverImage: "assets/cover.png" } }).sort(),
@@ -594,6 +696,7 @@ describe("真实随包 bundle 的导出往返（用户点「导出工程」走�
       "showcase-1.axsp",
       "showcase-2.axsp",
       "showcase-3.axsp",
+      "tide-archive.axsp",
       "tutorial-echo.axsp",
     ]);
   });

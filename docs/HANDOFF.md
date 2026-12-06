@@ -3,12 +3,12 @@
 > **后续执行入口：`docs/PLAN-core-experience.md`。上下文丢失后先读它，再动代码；进度以该文档第 5 节台账为准。产品方向：`docs/PLAN-product-direction.md`；关系型叙事：`docs/PLAN-relation-novel.md`；世界志地图：`docs/PLAN-world-map.md`；可嵌入分片：`docs/PLAN-embeddable-fragment.md`；边玩边改：`docs/PLAN-live-authoring.md`；AXS 日常语法：`docs/PLAN-axs-everyday.md`；创作者体验：`docs/PLAN-creator-experience.md`；视觉/音频资产专项：`docs/PLAN-visual-audio-assets.md`。**
 
 - **当前恢复点 2026-12-06 21:4x（`.axsp` 世界快照；优先于下方所有历史快照）**
-  - **仓库**：`main`@`bc9bf2a`；本轮与 V22 的全部改动仍未提交；禁区文件与 `Clearance/` 未动。
+  - **仓库**：`main`@`e2ec87e`（已推送 `origin/main`）；V22 与本轮改动已入库；`backend/uv.lock`、`providers/__init__.py`、`Clearance/`、`content/reference/`、`vibe_images/` 仍未纳入提交。
   - **做掉**：`.axsp` 容器新增可选 `world.json`（ADR-032 §2 第 4 条）。导出取项目绑定世界的**导出时刻**快照；导入时同 id 且内容不同存「（导入副本）」并绑定到新工程，官方 id 降级为个人副本；读者发现状态不进包；包内世界损坏判 `corrupted`，不静默当没有。世界导入失败不阻断工程导入，但页面会说出来。
   - **G1**：导出/导入动作外提到 `features/studio/hooks/exportProjectFile.ts` / `lib/importAxspFile.ts`；`useProjectEditor` 1070→1059（基线 1060）、`ProjectListPage` 406→384。
   - **读数**：`pnpm gates` 0；core 203、axs 182、editor-core **246**（+3）、web **479 + 4 skipped**（+3）、admin 39；`pnpm e2e:desktop` **104 passed + 1 skipped**；`pnpm build` 成功。
   - **仍未做**：公开端过滤、发布快照、HTTP 世界 API（都需产品定档）；读者进度尚未接进播放器运行时。
-  - **清理**：根目录 `.tmp-official-visual.mjs`（11-30 临时截图脚本）已移出仓库，备份在 `/tmp/axiforge-tmp-official-visual-20261206.mjs`；未做任何 git 提交。
+  - **清理**：根目录 `.tmp-official-visual.mjs`（11-30 临时截图脚本）已移出仓库，备份在 `/tmp/axiforge-tmp-official-visual-20261206.mjs`。
 - **历史交接 2026-11-30 13:4x（保留作历史，不再代表当前状态）**
   - **仓库**：`main`@`05eb721`；V4/V6/V11/V13/V14、V15–V17、声音资源库、V19 分片与 V20 稿本的改动均尚未提交；禁区文件与 `Clearance/` 保持未动。
   - **位置**：V1–V14 中除 V12（账户/壳层，非核心、最后做）外全部完成；A1–A4 完成。**V15 RelationNovel 已完成**；**V16 世界志数据/编辑器已完成**；**V17 阅读器/AXS/官方「回声港」已完成第一版**；**V19 可嵌入分片 v1 已完成**；**V20 稿本第一版 + 长篇迭代已落地**：章节树/正文/Beat 映射/引用/批注/快照、三端存储与 `.axsp` 往返；Markdown/TXT 导入、Markdown 导出、全文检索、同级排序、1.2 秒防抖自动保存。**世界/地图方向已调整（2026-11-28）**：世界上升为顶层容器，剧本是世界中的事件，地图是核心视图；V16/V17 为项目级过渡，**V21 Gate 1 schema/归一/校验/V16-V17 迁移/世界包原型已落地**，顶层存储/API/UI 与 Gate 0S 自我 dogfood 已完成，外部访谈仍可选；后续 V22 子图导航、透镜切换/新建与图层可见性切片已落地，V22 完整地图工作台 → V12 → V23 世界发布。V19 后续专项另列。

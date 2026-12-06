@@ -129,6 +129,12 @@ class MapInstruction(BaseModel):
     target: Optional[str] = None
 
 
+class ItemInstruction(BaseModel):
+    op: Literal["item"] = "item"
+    action: Literal["pickup", "use", "inspect", "drop"]
+    item: str
+
+
 Instruction = Annotated[
     Union[
         SayInstruction,
@@ -147,6 +153,7 @@ Instruction = Annotated[
         WaitInstruction,
         ChoiceInstruction,
         MapInstruction,
+        ItemInstruction,
     ],
     Field(discriminator="op"),
 ]
@@ -221,6 +228,7 @@ class ItemRef(BaseModel):
     name: str
     category: Optional[str] = None
     imagePath: Optional[str] = None
+    soundBindings: Optional[Dict[str, Optional[str]]] = None
 
 
 # ============================================================

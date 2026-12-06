@@ -14,7 +14,7 @@
 
 ## 路线与方向（2026-11-28 更新）
 
-**当前状态**：V1–V14 中除 V12 外全部完成，A1–A4 完成；V15 RelationNovel 已完成第一版；V16/V17 世界志项目级第一版已完成；**V19 可嵌入分片 v1 已完成**；**V20 稿本第一版与长篇迭代已落地**；**世界/地图方向已调整**：世界将上升为顶层容器、地图作为核心视图；V21 Gate 1 数据层与 Gate 2 最小切片已落地：`axiforge-world` 世界包、本地世界库、项目↔世界绑定、`/studio/worlds` 世界库/世界主页/项目卡世界徽标与最小地图编辑（含底图导入）；官方默认世界「交汇港」、只读/Fork/seed 与 70 Beat / 7 章长篇「潮汐档案」已落地；2D/3D 呈现层已入 [ADR-033](ADR/033-narrative-presentation-modalities.md)（未排期）；Gate 0S 自我 dogfood 与 V22 完整地图工作台待做；A5 包定义暂停；V18 边玩边改暂缓。
+**当前状态**：V1–V14 中除 V12 外全部完成，A1–A4 完成；V15 RelationNovel 已完成第一版；V16/V17 世界志项目级第一版已完成；**V19 可嵌入分片 v1 已完成**；**V20 稿本第一版与长篇迭代已落地**；**世界/地图方向已调整**：世界将上升为顶层容器、地图作为核心视图；V21 Gate 1 数据层与 Gate 2 最小切片已落地：`axiforge-world` 世界包、本地世界库、项目↔世界绑定、`/studio/worlds` 世界库/世界主页/项目卡世界徽标与最小地图编辑（含底图导入）；官方默认世界「交汇港」、只读/Fork/seed 与 70 Beat / 7 章长篇「潮汐档案」已落地；2D/3D 呈现层已入 [ADR-033](ADR/033-narrative-presentation-modalities.md)（未排期）；Gate 0S 自我 dogfood 已完成，V22 子图/透镜/图层/读者预览/迷雾视觉与读者发现状态持久化/地图图/1000 pin 预算（平移缩放 + 按视口渲染 + 超预算聚合）/作者侧建图与从 pin 开子图已落地，`.axsp` 世界快照与公开端过滤待定；物品事件音已由 `@item` 接入运行时；A5 包定义暂停；V18 边玩边改暂缓。
 
 - [核心体验路线](./PLAN-core-experience.md)：V1–V23 版本计划与进度台账（唯一进度真相源）。
 - [产品方向](./PLAN-product-direction.md)：RelationNovel 定位、竞品笔记、模块契约、反 AI 硬约束。
@@ -27,6 +27,7 @@
 - [可嵌入分片](./PLAN-embeddable-fragment.md)：Fragment 契约、三种呈现模式与 Web 宿主桥。
 - [创作者体验](./PLAN-creator-experience.md)：二三律、首启路径、可测指标与反模式。
 - [视觉/音频资产](./PLAN-visual-audio-assets.md)：资产专项 A1–A7 与调研。
+- [3D 中性素体 / 三渲二 / 姿势提示词包研究](./RESEARCH-pose-reference-pack.md)：竞品、技术路线、模块归属与 Gate 0R 验证门槛（研究，不排期）。
 
 ## 当前参考
 

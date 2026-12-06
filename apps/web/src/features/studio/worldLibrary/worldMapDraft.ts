@@ -3,11 +3,12 @@ import {
   type WorldDocumentV2,
   type WorldEntityV2,
   type WorldLensKind,
+  type WorldMapScale,
   type WorldMapV2,
   type WorldPinV2,
   type WorldVisibility,
 } from "@axiforge/core";
-import { createWorldLens } from "./worldDefaults";
+import { WORLD_MAP_SCALE_LABELS, createWorldLens } from "./worldDefaults";
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -43,6 +44,67 @@ export function mapTrail(world: WorldDocumentV2, mapId: string): WorldMapV2[] {
 
 export function nextPlaceName(world: WorldDocumentV2): string {
   return `地点 ${world.entities.filter((entity) => entity.kind === "place").length + 1}`;
+}
+
+export interface NewMapInput {
+  readonly mapId: string;
+  readonly title: string;
+  readonly scale: WorldMapScale;
+  readonly parentMapId?: string | null;
+}
+
+/** 新建一张空白地图；id 撞车或父图不存在时不落库。 */
+export function addMapToWorld(
+  world: WorldDocumentV2,
+  input: NewMapInput,
+): { world: WorldDocumentV2; mapId: string } | null {
+  if (world.maps.some((map) => map.id === input.mapId)) return null;
+  const parentMapId = input.parentMapId ?? null;
+  if (parentMapId && !findMap(world, parentMapId)) return null;
+  const lens = defaultWorldLens();
+  const map: WorldMapV2 = {
+    id: input.mapId,
+    title: input.title.trim() || `${WORLD_MAP_SCALE_LABELS[input.scale]}图`,
+    scale: input.scale,
+    parentMapId,
+    variantOf: null,
+    image: null,
+    source: "blank",
+    defaultZoom: 1,
+    lenses: [lens],
+    activeLensId: lens.id,
+    pins: [],
+    routes: [],
+  };
+  return { world: { ...world, maps: [...world.maps, map] }, mapId: map.id };
+}
+
+/** 从 pin 开一张子图：建图并让父 pin 记下 opensMapId；pin 已有子图时拒绝，避免旧图变成孤儿。 */
+export function openSubMapForPin(
+  world: WorldDocumentV2,
+  mapId: string,
+  pinId: string,
+  input: { mapId: string; title?: string; scale: WorldMapScale },
+): { world: WorldDocumentV2; mapId: string } | null {
+  const map = findMap(world, mapId);
+  const pin = map?.pins.find((item) => item.id === pinId);
+  if (!map || !pin || pin.opensMapId) return null;
+  const entity = world.entities.find((item) => item.id === pin.entityId);
+  const created = addMapToWorld(world, {
+    mapId: input.mapId,
+    title: input.title ?? entity?.name ?? "",
+    scale: input.scale,
+    parentMapId: mapId,
+  });
+  if (!created) return null;
+  return {
+    world: replaceMap(created.world, mapId, (current) => ({
+      ...current,
+      pins: current.pins.map((item) =>
+        item.id === pinId ? { ...item, opensMapId: created.mapId } : item),
+    })),
+    mapId: created.mapId,
+  };
 }
 
 export interface NewPlaceInput {
@@ -206,6 +268,25 @@ export function setLayerVisibility(
       }
       : lens),
   }));
+}
+
+/** 当前透镜与可见图层下的 pin；读者态再按 pin.visibility 过滤。 */
+export function pinsInActiveLens(map: WorldMapV2): WorldPinV2[] {
+  const lens = map.lenses.find((item) => item.id === map.activeLensId) ?? map.lenses[0];
+  if (!lens) return [...map.pins];
+  const visibleLayerIds = new Set(
+    lens.layers.filter((layer) => layer.visible).map((layer) => layer.id),
+  );
+  return map.pins.filter((pin) => {
+    if (pin.lensId && pin.lensId !== lens.id) return false;
+    if (pin.layerId && !visibleLayerIds.has(pin.layerId)) return false;
+    return true;
+  });
+}
+
+/** 换透镜/图层后，选中的 pin 是否还在当前透镜的可见图层里。 */
+export function pinStaysVisible(map: WorldMapV2, pinId: string | null): boolean {
+  return Boolean(pinId) && pinsInActiveLens(map).some((pin) => pin.id === pinId);
 }
 
 export function updatePlaceText(

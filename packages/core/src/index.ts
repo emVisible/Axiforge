@@ -6,6 +6,7 @@
  */
 
 export * from "./ir";
+export * from "./itemSounds";
 export * from "./relationMeta";
 export * from "./world";
 export * from "./map";
@@ -17,6 +18,7 @@ export * from "./worldV2Normalize";
 export * from "./worldV2Validate";
 export * from "./worldV2Migrate";
 export * from "./worldV2Package";
+export * from "./worldReaderState";
 export * from "./conditions";
 export * from "./engine";
 export * from "./compiler";

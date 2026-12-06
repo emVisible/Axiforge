@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { zipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
   AXSP_FORMAT,
@@ -12,7 +12,7 @@ import {
   unpackAxsp,
   unpackAxspV1,
 } from "./axsp";
-import { emptyRelationsMeta, emptyWorld } from "@axiforge/core";
+import { createWorldArtifact, emptyRelationsMeta, emptyWorld, emptyWorldV2 } from "@axiforge/core";
 import type { ProjectBundle, StorageResult, StoredCharacter } from "./storage/types";
 import { emptyProjectMetadata } from "./storage/types";
 
@@ -711,6 +711,7 @@ describe("真实随包 bundle 的导出往返（用户点「导出工程」走�
         project: imported.data.project,
         characters: imported.data.characters,
         assets: imported.data.assets,
+        ...(imported.data.world ? { world: imported.data.world } : {}),
       });
       expect(repacked.ok).toBe(true);
       if (!repacked.ok) return;
@@ -728,4 +729,49 @@ describe("真实随包 bundle 的导出往返（用户点「导出工程」走�
       );
     });
   }
+});
+
+/**
+ * 世界快照（ADR-032 §2 第 4 条）：`.axsp` 可以带**导出时刻**的世界 JSON。
+ * 这一族钉三件事：带得走、没有世界的包不凭空长出一个、坏了不能装没事。
+ */
+describe(".axsp 世界快照", () => {
+  const world = { ...emptyWorldV2("交汇港"), id: "world:jiaohui" };
+  const artifact = createWorldArtifact(world, "2026-12-06T00:00:00.000Z");
+
+  it("带世界打包：读回来逐字段一致，清单记下世界 id", () => {
+    const packed = packAxsp({ project: bundle, world: artifact });
+    if (!packed.ok) throw new Error(`打包失败：${packed.error.code}`);
+
+    const unpacked = unpackAxsp(packed.data);
+    if (!unpacked.ok) throw new Error(`解包失败：${unpacked.error.code}`);
+
+    expect(unpacked.data.world?.world).toEqual(world);
+    expect(unpacked.data.manifest.world).toBe("world:jiaohui");
+    expect(unpacked.data.project.meta.id).toBe(bundle.meta.id);
+  });
+
+  it("不带世界的包：world 字段缺席，旧包行为不变", () => {
+    const packed = packAxsp({ project: bundle });
+    if (!packed.ok) throw new Error("打包失败");
+    const unpacked = unpackAxsp(packed.data);
+    if (!unpacked.ok) throw new Error("解包失败");
+    expect(unpacked.data.world).toBeUndefined();
+    expect(unpacked.data.manifest.world).toBeUndefined();
+  });
+
+  it("包内世界损坏 ⇒ corrupted，不静默当成没有世界", () => {
+    const packed = packAxsp({ project: bundle, world: artifact });
+    if (!packed.ok) throw new Error("打包失败");
+    const entries = unzipSync(packed.data);
+    entries["world.json"] = new TextEncoder().encode('{"format":"not-a-world","version":1}');
+    const broken = zipSync(entries);
+
+    const unpacked = unpackAxsp(broken);
+    expect(unpacked.ok).toBe(false);
+    if (unpacked.ok) return;
+    expect(unpacked.error.code).toBe("corrupted");
+    if (unpacked.error.code !== "corrupted") return;
+    expect(unpacked.error.detail).toContain("世界快照损坏");
+  });
 });

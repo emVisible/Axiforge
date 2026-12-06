@@ -138,6 +138,26 @@ describe("道具引用编译（对齐 Python _build_items）", () => {
     ]);
   });
 
+  it("物品声效绑定随引用进入 ItemRef", () => {
+    expect(
+      itemsOf([{
+        id: "r1",
+        assetId: "i1",
+        asset: {
+          id: "i1",
+          name: "铜钥匙",
+          soundBindings: { use: "audio-se:brass-bell" },
+        },
+      }]),
+    ).toEqual([{
+      id: "i1",
+      name: "铜钥匙",
+      category: null,
+      imagePath: null,
+      soundBindings: { use: "audio-se:brass-bell" },
+    }]);
+  });
+
   it("本体已删（asset=null）如实缺席，不占一个空位；空清单就是空清单", () => {
     expect(itemsOf([{ id: "r1", assetId: "gone", asset: null }])).toEqual([]);
     expect(itemsOf([])).toEqual([]);

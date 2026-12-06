@@ -24,7 +24,7 @@ import {
 } from "@/shared/components/ui";
 import type { ProjectResponse } from "@/shared/types/project";
 import { getCreatorId } from "@/shared/lib/creatorId";
-import { getStorageProvider, importProjectFromAxsp, openBinaryFile } from "@/shared/storage";
+import { pickAndImportAxsp } from "../lib/importAxspFile";
 import { PROJECT_WORKFLOW } from "@/shared/lib/workflowSteps";
 import { projectApi } from "@/shared/api/editor";
 import { OFFICIAL_STORIES } from "@/shared/storage/officialStories";
@@ -177,21 +177,7 @@ export default function ProjectListPage() {
               size="sm"
               variant="ghost"
               icon={<FileUp className="h-4 w-4" strokeWidth={1.75} />}
-              onClick={async () => {
-                const bytes = await openBinaryFile(".axsp");
-                if (!bytes) return;
-                try {
-                  const provider = await getStorageProvider();
-                  const res = await importProjectFromAxsp(provider, bytes);
-                  if (res.ok) {
-                    navigate(`/studio/projects/${res.data.id}`);
-                  } else {
-                    alert(`导入失败：${res.error.code === "corrupted" ? "文件格式不正确" : (res.error.code + " — " + ((res.error as {detail?: string}).detail ?? ""))}`);
-                  }
-                } catch {
-                  alert("导入失败：文件无法读取");
-                }
-              }}
+              onClick={() => void pickAndImportAxsp(navigate)}
             >
               导入 .axsp
             </Button>

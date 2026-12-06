@@ -9,11 +9,15 @@ import {
 
 import {
   addLensToMap,
+  addMapToWorld,
   addPlaceToMap,
   addRoute,
   deletePlace,
   mapTrail,
   movePin,
+  openSubMapForPin,
+  pinStaysVisible,
+  pinsInActiveLens,
   setActiveLens,
   setLayerVisibility,
   setPinVisibility,
@@ -160,6 +164,74 @@ describe("worldMapDraft", () => {
     expect(new Set(lensIds).size).toBe(2);
   });
 
+  it("当前透镜只保留本透镜可见图层的 pin", () => {
+    const root = worldWithMap().maps[0] as WorldMapV2;
+    const factionLens = {
+      ...defaultWorldLens(),
+      id: "lens:faction",
+      name: "势力",
+      kind: "faction" as const,
+      layers: [{ id: "layer:faction", name: "势力", visible: true, image: null, opacity: 1 }],
+    };
+    const map: WorldMapV2 = {
+      ...root,
+      lenses: [root.lenses[0]!, factionLens],
+      activeLensId: factionLens.id,
+      pins: [
+        {
+          id: "pin:place", entityId: "place:1", x: 0.2, y: 0.2,
+          lensId: "lens:physical", layerId: "layer:base", visibility: "reader",
+        },
+        {
+          id: "pin:faction", entityId: "faction:1", x: 0.8, y: 0.8,
+          lensId: factionLens.id, layerId: "layer:faction", visibility: "reader",
+        },
+      ],
+    };
+    expect(pinsInActiveLens(map).map((pin) => pin.id)).toEqual(["pin:faction"]);
+    const hidden: WorldMapV2 = {
+      ...map,
+      lenses: [root.lenses[0]!, { ...factionLens, layers: [{ ...factionLens.layers[0]!, visible: false }] }],
+    };
+    expect(pinsInActiveLens(hidden)).toEqual([]);
+  });
+
+  it("换透镜/图层后选中的 pin 是否还在，只有还在才保留选中", () => {
+    const root = worldWithMap().maps[0] as WorldMapV2;
+    const factionLens = {
+      ...defaultWorldLens(),
+      id: "lens:faction",
+      name: "势力",
+      kind: "faction" as const,
+      layers: [{ id: "layer:faction", name: "势力", visible: true, image: null, opacity: 1 }],
+    };
+    const map: WorldMapV2 = {
+      ...root,
+      lenses: [root.lenses[0]!, factionLens],
+      pins: [
+        {
+          id: "pin:place", entityId: "place:1", x: 0.2, y: 0.2,
+          lensId: "lens:physical", layerId: "layer:base", visibility: "reader",
+        },
+        {
+          id: "pin:faction", entityId: "faction:1", x: 0.8, y: 0.8,
+          lensId: factionLens.id, layerId: "layer:faction", visibility: "reader",
+        },
+      ],
+    };
+    expect(pinStaysVisible(map, "pin:place")).toBe(true);
+    expect(pinStaysVisible(map, null)).toBe(false);
+    expect(pinStaysVisible(map, "pin:missing")).toBe(false);
+    expect(pinStaysVisible({ ...map, activeLensId: factionLens.id }, "pin:place")).toBe(false);
+    expect(pinStaysVisible({ ...map, activeLensId: factionLens.id }, "pin:faction")).toBe(true);
+
+    const hidden: WorldMapV2 = {
+      ...map,
+      lenses: [root.lenses[0]!, { ...factionLens, layers: [{ ...factionLens.layers[0]!, visible: false }] }],
+    };
+    expect(pinStaysVisible({ ...hidden, activeLensId: factionLens.id }, "pin:faction")).toBe(false);
+  });
+
   it("地图父链返回根→当前，断链与环不会无限循环", () => {
     const root = worldWithMap().maps[0] as WorldMapV2;
     const city: WorldMapV2 = {
@@ -194,5 +266,41 @@ describe("worldMapDraft", () => {
     expect(world.entities.map((entity) => entity.id)).toEqual(["place:b"]);
     expect(world.maps[0]?.pins.map((pin) => pin.id)).toEqual(["pin:b"]);
     expect(world.maps[0]?.routes).toHaveLength(0);
+  });
+
+  it("新建地图：默认带地理透镜，id 撞车与父图缺失都不落库", () => {
+    const created = addMapToWorld(worldWithMap(), { mapId: "map:city", title: "  ", scale: "city" });
+    if (!created) throw new Error("add map failed");
+    const map = created.world.maps[1]!;
+    expect(map).toMatchObject({
+      id: "map:city",
+      title: "城市图",
+      scale: "city",
+      parentMapId: null,
+      source: "blank",
+      activeLensId: "lens:physical",
+    });
+    expect(map.lenses[0]?.layers[0]?.id).toBe("layer:base");
+    expect(normalizeWorldV2(created.world).world).toEqual(created.world);
+
+    expect(addMapToWorld(created.world, { mapId: "map:city", title: "重复", scale: "city" })).toBeNull();
+    expect(addMapToWorld(created.world, { mapId: "map:x", title: "孤图", scale: "city", parentMapId: "map:missing" })).toBeNull();
+  });
+
+  it("从 pin 开子图：父 pin 记 opensMapId，父链接上，已有子图时拒绝", () => {
+    const added = addPlaceToMap(worldWithMap(), "map:world", {
+      entityId: "place:shop", pinId: "pin:shop", name: "回声修复店", x: 0.4, y: 0.4,
+    });
+    if (!added) throw new Error("add failed");
+    const opened = openSubMapForPin(added.world, "map:world", "pin:shop", { mapId: "map:shop", scale: "interior" });
+    if (!opened) throw new Error("open sub map failed");
+    const child = opened.world.maps[1]!;
+    expect(child).toMatchObject({ id: "map:shop", title: "回声修复店", scale: "interior", parentMapId: "map:world" });
+    expect(opened.world.maps[0]?.pins[0]?.opensMapId).toBe("map:shop");
+    expect(mapTrail(opened.world, "map:shop").map((map) => map.id)).toEqual(["map:world", "map:shop"]);
+    expect(normalizeWorldV2(opened.world).world).toEqual(opened.world);
+
+    expect(openSubMapForPin(opened.world, "map:world", "pin:shop", { mapId: "map:other", scale: "city" })).toBeNull();
+    expect(openSubMapForPin(opened.world, "map:world", "pin:missing", { mapId: "map:other", scale: "city" })).toBeNull();
   });
 });

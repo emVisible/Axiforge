@@ -65,6 +65,7 @@ const toStoredItem = (r: AssetItemResponse): StoredAssetItem => ({
   mechanismTags: r.mechanism_tags ?? [],
   effects: r.effects ?? [],
   imagePath: r.image_path ?? null,
+  soundBindings: r.sound_bindings ?? {},
   isPublic: r.is_public ?? false,
   authorId: r.author_id ?? null,
   updatedAt: r.updated_at,
@@ -80,6 +81,7 @@ const itemBody = (i: StoredAssetItem, creatorId: string) => ({
   mechanism_tags: [...i.mechanismTags],
   effects: [...i.effects],
   image_path: i.imagePath,
+  sound_bindings: { ...i.soundBindings },
   is_public: i.isPublic,
   author_id: i.authorId ?? creatorId,
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import type { StoryView } from "@axiforge/core";
+import type { ItemRef, StoryView } from "@axiforge/core";
 
 import { getImageUrl } from "@/shared/lib/imageUrl";
 import { layerVolume, type PlayerSettings } from "@/shared/lib/playerSettings";
@@ -9,7 +9,7 @@ import {
   type AudioBus,
 } from "@/shared/storage/audioCatalog";
 import { layerGain } from "../lib/audioMix";
-import { extractOneShots } from "../lib/stage";
+import { extractItemSounds, extractOneShots } from "../lib/stage";
 
 const FADE_MS = 450;
 const DUCK_FALLBACK_MS = 12_000;
@@ -204,9 +204,10 @@ export function usePlayerAudio(
   );
 
   const playOneShotsFromDirectives = useCallback(
-    (view: StoryView) => {
+    (view: StoryView, items: readonly ItemRef[] = []) => {
       const { se, voice } = extractOneShots(view.directives);
       se.forEach((sound) => playOneShot(sound));
+      extractItemSounds(view.directives, items).forEach((cue) => playOneShot(cue.sound));
       if (voice !== null) playVoice(voice);
       if (view.waiting === "say" && view.line?.voice) playVoice(view.line.voice);
     },

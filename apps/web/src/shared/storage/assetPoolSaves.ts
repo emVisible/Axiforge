@@ -103,6 +103,7 @@ const NEW_ITEM: Omit<StoredAssetItem, "name" | "authorId"> = {
   mechanismTags: [],
   effects: [],
   imagePath: null,
+  soundBindings: {},
   isPublic: false,
   updatedAt: "",
 };
@@ -123,6 +124,7 @@ export async function createItem(
     mechanismTags: data.mechanism_tags ?? [],
     effects: data.effects ?? [],
     imagePath: data.image_path ?? null,
+    soundBindings: data.sound_bindings ?? {},
     isPublic: data.is_public ?? false,
     authorId: owner,
   };
@@ -152,6 +154,7 @@ export async function updateItem(
     mechanismTags: data.mechanism_tags ?? current.mechanismTags,
     effects: data.effects ?? current.effects,
     imagePath: data.image_path === undefined ? current.imagePath : data.image_path,
+    soundBindings: data.sound_bindings ?? current.soundBindings ?? {},
     isPublic: data.is_public ?? current.isPublic,
   };
   const saved = unwrap(await p.saveItem(merged), "道具保存");

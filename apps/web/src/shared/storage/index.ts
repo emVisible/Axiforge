@@ -7,6 +7,7 @@
  */
 import { collectAssetRefs, packAxsp } from "@axiforge/editor-core";
 import type { ProjectBundle, StoredCharacter } from "@axiforge/editor-core";
+import { createWorldArtifact, type WorldArtifact } from "@axiforge/core";
 import {
   SqliteStorageProvider,
   MemoryStorageProvider,
@@ -285,6 +286,11 @@ export function storedCharacterToResponse(c: StoredCharacter): Character {
 export async function exportProjectAsAxsp(
   provider: StorageProvider,
   projectId: string,
+  /**
+   * 可选的世界快照（ADR-032 §2 第 4 条：`.axsp` 带走**导出时刻**的世界）。
+   * 组装留在这里而不是内部查库：调用方才知道「世界读失败时要不要提示」。
+   */
+  options?: { readonly world?: WorldArtifact },
 ): Promise<StorageResult<Uint8Array>> {
   const bundle = await provider.loadProject(projectId);
   if (!bundle.ok) return bundle;
@@ -299,7 +305,33 @@ export async function exportProjectAsAxsp(
     const read = await provider.readAsset(ref);
     if (read.ok) assets[ref] = read.data;
   }
-  return packAxsp({ project: bundle.data, characters, assets });
+  return packAxsp({
+    project: bundle.data,
+    characters,
+    assets,
+    ...(options?.world ? { world: options.world } : {}),
+  });
+}
+
+/**
+ * 组装项目当前绑定的世界快照。没有世界库（HTTP 后端）或项目未绑定 → `null`。
+ *
+ * 读失败与「未绑定」分开返回：前者要提示作者「这次导出没带上世界」，后者是正常状态。
+ */
+export async function loadBoundWorldSnapshot(
+  provider: StorageProvider,
+  projectId: string,
+): Promise<{ ok: true; world: WorldArtifact | null } | { ok: false; detail: string }> {
+  const library = provider.worldLibrary;
+  if (!library) return { ok: true, world: null };
+  const binding = await library.bindingForProject(projectId);
+  if (!binding.ok) {
+    if (binding.error.code === "not_found") return { ok: true, world: null };
+    return { ok: false, detail: `读绑定失败：${binding.error.code}` };
+  }
+  const world = await library.load(binding.data.worldId);
+  if (!world.ok) return { ok: false, detail: `读世界失败：${world.error.code}` };
+  return { ok: true, world: createWorldArtifact(world.data) };
 }
 
 /** 平台二进制保存：桌面 dialog+fs；浏览器 blob 下载 */

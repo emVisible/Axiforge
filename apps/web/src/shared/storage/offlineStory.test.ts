@@ -36,6 +36,7 @@ async function seedOfflineProject() {
   const item = await p.saveItem({
     id: "", name: "铜钥匙", description: "开地窖", category: "关键道具", rarity: "普通",
     mechanismTags: [], effects: [], imagePath: "assets/key.png",
+    soundBindings: { use: "audio-se:brass-bell" },
     isPublic: false, authorId: AUTHOR, updatedAt: "",
   });
   if (!item.ok) throw new Error("道具建档失败");
@@ -56,7 +57,13 @@ async function seedOfflineProject() {
         id: "b1",
         stageId: stage.data.id,
         editorData: {},
-        narrativeData: { title: "开场", script: [{ op: "say", speaker: "凛", text: "我来了。" }] },
+        narrativeData: {
+          title: "开场",
+          script: [
+            { op: "item", action: "use", item: "铜钥匙" },
+            { op: "say", speaker: "凛", text: "我来了。" },
+          ],
+        },
         sortOrder: 0,
       },
     ],
@@ -83,7 +90,12 @@ describe("桌面离线编译", () => {
     expect(pkg.characters[0]?.imagePath).toBe("assets/lin.png");
     expect(pkg.characters[0]?.expressions).toEqual({ smile: "assets/lin-smile.png" });
     expect(pkg.beats).toHaveLength(1);
-    expect(pkg.beats[0]?.script[0]).toMatchObject({ op: "say", text: "我来了。" });
+    expect(pkg.beats[0]?.script[0]).toMatchObject({
+      op: "item",
+      action: "use",
+      item: "铜钥匙",
+    });
+    expect(pkg.beats[0]?.script[1]).toMatchObject({ op: "say", text: "我来了。" });
   });
 
   it("舞台本体（背景/地点/氛围）随 sceneRefId 落到 IR——导入的舞台不是没有背景", async () => {
@@ -100,7 +112,13 @@ describe("桌面离线编译", () => {
     const { p, projectId, itemId } = await seedOfflineProject();
     const pkg = await loadStoryOffline(projectId, p);
     expect(pkg.items).toEqual([
-      { id: itemId, name: "铜钥匙", category: "关键道具", imagePath: "assets/key.png" },
+      {
+        id: itemId,
+        name: "铜钥匙",
+        category: "关键道具",
+        imagePath: "assets/key.png",
+        soundBindings: { use: "audio-se:brass-bell" },
+      },
     ]);
   });
 

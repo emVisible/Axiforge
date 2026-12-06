@@ -64,6 +64,7 @@ describe("道具投影 storedItemToResponse", () => {
         "mechanism_tags",
         "name",
         "rarity",
+        "sound_bindings",
         "updated_at",
         "view_count",
       ].sort(),
@@ -86,6 +87,14 @@ describe("道具投影 storedItemToResponse", () => {
 
     expect(src.effects).toEqual(["开门"]);
     expect(src.mechanismTags).toEqual(["开锁", "隐藏"]);
+  });
+
+  it("物品声效绑定随投影返回；没有绑定时给空对象", () => {
+    expect(storedItemToResponse(item()).sound_bindings).toEqual({});
+    const withSound = { ...item(), soundBindings: { use: "audio-se:brass-bell" } };
+    expect(storedItemToResponse(withSound).sound_bindings).toEqual({
+      use: "audio-se:brass-bell",
+    });
   });
 
   it("authorId 为空给空串（传输态是必填字符串），created_at 如实等于 updatedAt", () => {

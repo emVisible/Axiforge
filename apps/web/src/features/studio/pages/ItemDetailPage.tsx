@@ -6,6 +6,7 @@ import Shell from "@/shared/components/Shell";
 import Toast from "@/shared/components/Toast";
 import { readItem, removeItem, updateItem } from "@/shared/storage/assetPoolSaves";
 import { isOfficialCatalog } from "@/shared/storage/starterCatalogFork";
+import ItemSoundBindings from "@/features/studio/components/ItemSoundBindings";
 import { getImageUrl } from "@/shared/lib/imageUrl";
 import { getCreatorId } from "@/shared/lib/creatorId";
 import {
@@ -74,6 +75,7 @@ export default function ItemDetailPage() {
       ...item,
       effects: item.effects || [],
       mechanism_tags: item.mechanism_tags || [],
+      sound_bindings: item.sound_bindings || {},
     });
     setEditing(true);
   };
@@ -217,6 +219,16 @@ export default function ItemDetailPage() {
             placeholder="如：治疗、伤害"
             variant="brand"
           />
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-ink-muted">物品声音</p>
+            <p className="mb-2 text-2xs text-ink-faint">
+              大部分声效来自物品本身；绑定后在剧本里写 @item use 道具名（或 pickup / inspect / drop）即可触发。
+            </p>
+            <ItemSoundBindings
+              value={form.sound_bindings || {}}
+              onChange={(next) => setForm((p) => ({ ...p, sound_bindings: next }))}
+            />
+          </div>
           <CheckboxField
             checked={!!form.is_public}
             onChange={(checked) =>
@@ -281,6 +293,10 @@ export default function ItemDetailPage() {
                 {e}
               </Badge>
             ))}
+          </div>
+          <div className="mt-5 border-t border-border pt-4">
+            <p className="mb-2 text-xs font-medium text-ink-muted">物品声音</p>
+            <ItemSoundBindings value={item.sound_bindings || {}} readOnly />
           </div>
         </DetailPanel>
       )}

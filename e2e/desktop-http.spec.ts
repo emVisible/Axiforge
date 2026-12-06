@@ -1756,8 +1756,14 @@ test.describe("E55 播放器设置按作品存住并互相隔离（桌面态全�
     const enterPlayer = async () => {
       await page.getByRole("link", { name: "试玩" }).first().click();
       await expect(page).toHaveURL(/\/play\/[^/]+$/, { timeout: 15000 });
-      await page.keyboard.press("Space");
-      await expect(page.getByRole("button", { name: "菜单", exact: true })).toBeVisible({ timeout: 15000 });
+      const menu = page.getByRole("button", { name: "菜单", exact: true });
+      // 第二次进入同一部作品时，自动存档会让播放器先停在「继续游玩 / 从头开始」，
+      // Space 在这块选择屏上不生效；要先把选择屏推开。
+      const startOver = page.getByRole("button", { name: "从头开始" });
+      await expect(menu.or(startOver)).toBeVisible({ timeout: 15000 });
+      if (await startOver.isVisible().catch(() => false)) await startOver.click();
+      else await page.keyboard.press("Space");
+      await expect(menu).toBeVisible({ timeout: 15000 });
     };
 
     await page.addInitScript(DESKTOP_MARKER_INIT);

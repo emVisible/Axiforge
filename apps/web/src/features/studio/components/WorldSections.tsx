@@ -1,20 +1,74 @@
+import { useState } from "react";
 import { Link } from "react-router";
-import type { WorldDocumentV2, WorldEntityV2, WorldMapV2 } from "@axiforge/core";
+import type { WorldDocumentV2, WorldEntityV2, WorldMapScale, WorldMapV2 } from "@axiforge/core";
 
-import { Badge, Card, CardGrid } from "@/shared/components/ui";
+import { Badge, Button, Card, CardGrid, Input, Select } from "@/shared/components/ui";
 import { routes } from "@/shared/lib/routes";
 import {
   WORLD_ENTITY_KIND_LABELS,
   WORLD_MAP_SCALE_LABELS,
 } from "@/features/studio/worldLibrary/worldDefaults";
 
-export function WorldMapsSection({ worldId, maps }: { worldId: string; maps: readonly WorldMapV2[] }) {
+const NEW_MAP_SCALES: readonly WorldMapScale[] = ["world", "region", "city", "site", "interior", "route"];
+
+export function WorldMapsSection({
+  worldId,
+  maps,
+  onCreateMap,
+}: {
+  worldId: string;
+  maps: readonly WorldMapV2[];
+  onCreateMap?: (input: { title: string; scale: WorldMapScale }) => void;
+}) {
+  const [creating, setCreating] = useState(false);
+  const [title, setTitle] = useState("");
+  const [scale, setScale] = useState<WorldMapScale>("region");
+  const create = () => {
+    onCreateMap?.({ title: title.trim(), scale });
+    setTitle("");
+    setCreating(false);
+  };
+
   return (
     <section className="mt-8">
-      <h2 className="mb-3 text-base font-semibold text-ink">地图</h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-ink">地图</h2>
+        {onCreateMap && !creating && (
+          <Button variant="secondary" size="sm" onClick={() => setCreating(true)}>新建地图</Button>
+        )}
+      </div>
+      {onCreateMap && creating && (
+        <Card variant="muted" padding="sm" className="mb-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
+              <Input
+                label="地图名称"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="留空就用尺度名"
+              />
+            </div>
+            <div className="min-w-0 sm:w-40">
+              <Select
+                label="尺度"
+                value={scale}
+                onChange={(event) => setScale(event.target.value as WorldMapScale)}
+              >
+                {NEW_MAP_SCALES.map((item) => (
+                  <option key={item} value={item}>{WORLD_MAP_SCALE_LABELS[item]}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={create}>创建</Button>
+              <Button size="sm" variant="ghost" onClick={() => setCreating(false)}>取消</Button>
+            </div>
+          </div>
+        </Card>
+      )}
       {maps.length === 0 ? (
         <Card variant="muted" padding="sm">
-          <p className="text-sm text-ink-muted">还没有地图；从项目迁移或导入世界包后会带过来。</p>
+          <p className="text-sm text-ink-muted">还没有地图；新建一张，或从项目迁移、导入世界包。</p>
         </Card>
       ) : (
         <CardGrid density="compact">

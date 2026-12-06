@@ -137,6 +137,21 @@ describe("桌面投影端到端对照（bundle → 编译 → 服务端产物）
     expect((actual as { glossary: unknown[] }).glossary).toEqual([]);
   });
 
+  it("物品声效绑定从本地资产带进编译产物（桌面试玩不丢）", () => {
+    const pkg = compileStory(
+      bundleToCompilerInput(localBundle, characters, sceneAssets, [
+        {
+          ...itemAssets[0]!,
+          soundBindings: { use: "audio-se:brass-bell", pickup: null },
+        },
+      ]),
+    );
+    expect(pkg.items?.[0]?.soundBindings).toEqual({
+      use: "audio-se:brass-bell",
+      pickup: null,
+    });
+  });
+
   it("道具与舞台兜底这两处曾经的分叉，现在必须两边都有", () => {
     expect((actual as { items: unknown[] }).items).toHaveLength(1);
     const scenes = (actual as { scenes: { id: string; location: string | null }[] }).scenes;

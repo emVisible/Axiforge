@@ -1,4 +1,4 @@
-import type { Instruction } from "@axiforge/core";
+import type { Instruction, ItemRef, ItemSoundEvent } from "@axiforge/core";
 
 import { catalogLayerFor, resolveAssetRef } from "@/shared/storage/assetRefs";
 
@@ -180,4 +180,32 @@ export function extractOneShots(
     else if (d.op === "voice") voice = d.sound;
   }
   return { se, voice };
+}
+
+export interface ItemSoundCue {
+  itemId: string;
+  action: ItemSoundEvent;
+  sound: string;
+}
+
+/**
+ * `@item` → 绑定音效。道具按 id 优先、名字兜底；没绑定、道具不在包里都静默，
+ * 与「素材缺失时静默」同一取舍——剧本不该因为一个可选声音而停下。
+ */
+export function extractItemSounds(
+  directives: Instruction[],
+  items: readonly ItemRef[] = [],
+): ItemSoundCue[] {
+  if (!items.length) return [];
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const byName = new Map(items.map((item) => [item.name, item]));
+  const cues: ItemSoundCue[] = [];
+  for (const d of directives) {
+    if (d.op !== "item") continue;
+    const item = byId.get(d.item) ?? byName.get(d.item);
+    const bound = item?.soundBindings?.[d.action];
+    if (!item || !bound) continue;
+    cues.push({ itemId: item.id, action: d.action, sound: resolveAssetRef(bound) ?? bound });
+  }
+  return cues;
 }

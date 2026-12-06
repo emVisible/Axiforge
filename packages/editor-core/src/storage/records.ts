@@ -6,7 +6,12 @@
  * 仍由 types.ts 再导出，消费方 import 路径不变。
  */
 
-import type { ManuscriptDocument, RelationsMeta, WorldDocument } from "@axiforge/core";
+import type {
+  ItemSoundBindings,
+  ManuscriptDocument,
+  RelationsMeta,
+  WorldDocument,
+} from "@axiforge/core";
 
 /**
  * 工程内的舞台（`project_scenes` 行）。
@@ -44,6 +49,7 @@ export interface StoredAssetItem {
   readonly mechanismTags: readonly string[];
   readonly effects: readonly string[];
   readonly imagePath: string | null;
+  readonly soundBindings?: ItemSoundBindings;
   readonly isPublic: boolean;
   readonly authorId: string | null;
   readonly updatedAt: string;

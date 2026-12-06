@@ -1,4 +1,6 @@
 
+import type { ItemSoundBindings } from "@axiforge/core";
+
 // ============================================================
 // AssetScene
 // ============================================================
@@ -77,6 +79,7 @@ export interface AssetItemCreate {
   mechanism_tags?: string[];
   effects?: string[];
   image_path?: string | null;
+  sound_bindings?: ItemSoundBindings;
   author_id?: string;
   is_public?: boolean;
 }
@@ -89,6 +92,7 @@ export interface AssetItemUpdate {
   mechanism_tags?: string[];
   effects?: string[];
   image_path?: string | null;
+  sound_bindings?: ItemSoundBindings;
   is_public?: boolean;
 }
 
@@ -101,6 +105,7 @@ export interface AssetItemResponse {
   effects: string[];
   mechanism_tags: string[];
   image_path: string | null;
+  sound_bindings?: ItemSoundBindings;
   author_id: string;
   is_public: boolean;
   view_count: number;

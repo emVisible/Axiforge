@@ -214,6 +214,7 @@ const PRESENTATION_OPS = new Set<Instruction["op"]>([
   "transition",
   "fx",
   "map",
+  "item",
 ]);
 
 /**

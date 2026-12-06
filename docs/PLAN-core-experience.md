@@ -11,7 +11,7 @@
 - 产品：桌面叙事创作器（第一形态是视觉小说），核心是 **AXS 文本 → 三视图编排 → 试玩 → `.axsp` 交付**；2D/3D 呈现层方向见 [ADR-033](ADR/033-narrative-presentation-modalities.md)。
 - 方向（2026-11-24 定稿）：**Game Maker 式克制**——一门语法、一组可组合模块、不接 AI、不做大而全。详见 [产品方向](PLAN-product-direction.md)。
 - 差异化核心：**世界与地图**（世界容器 + 地图视图 + 可玩场景），设计见 [世界与地图](PLAN-world-map.md) 与 [地图系统设计哲学](PLAN-map-system.md)；官方默认世界与长篇示例见 [交汇港计划](PLAN-official-world.md)。
-- 当前阶段（2026-11-29）：V1–V14 中除 V12 外全部完成；A1–A4 资产专项完成；V15 RelationNovel 已完成第一版；V16/V17 项目级世界志第一版完成；**V19 可嵌入分片 v1 已完成**；**V20 稿本第一版与长篇迭代已落地**；**V21 世界容器进入 Gate 2 最小切片：数据层、本地世界库、项目绑定、世界库/世界主页、项目卡世界徽标与最小地图编辑已落地**；Gate 0S 已完成 3 轮自我 dogfood；V22 子图导航 + 透镜切换/新建 + 图层可见性 + 读者预览起始切片已落地；V22–V23 已入计划。
+- 当前阶段（2026-11-29）：V1–V14 中除 V12 外全部完成；A1–A4 资产专项完成；V15 RelationNovel 已完成第一版；V16/V17 项目级世界志第一版完成；**V19 可嵌入分片 v1 已完成**；**V20 稿本第一版与长篇迭代已落地**；**V21 世界容器进入 Gate 2 最小切片：数据层、本地世界库、项目绑定、世界库/世界主页、项目卡世界徽标与最小地图编辑已落地**；Gate 0S 已完成 3 轮自我 dogfood；V22 子图导航 + 透镜切换/新建 + 图层可见性 + 读者预览/地点卡 + 已知未知起始切片已落地；2026-12-05 补上迷雾视觉、读者发现状态持久化（世界级读层，不进世界文档）、读者视图防泄漏、透镜键盘导航与手机宽度走查；同日补上世界级地图图、1000 pin 预算（平移/缩放 + 按视口渲染 + 超预算聚合，标记不随缩放放大）与作者侧建图（世界主页新建地图 + 从 pin 开子图）；V22–V23 已入计划。
 - 执行顺序（2026-11-29 更新）：**V21 Gate 0S（自我 dogfood）+ Gate 1 数据 → Gate 2 最小切片 → V22 地图工作台 v2 → V12 账户/壳层 → V23 世界发布**；V20 按真实长篇稿本反馈并行迭代；V19 后续专项（手柄硬件、zip/资产打包、跨 origin、exit effects 改写、Tauri 下载）另列；**V18 边玩边改暂缓**（仅原型候选，等用户看过简单效果再定）。
 - 每版都必须能演示“用户看到的改善”，否则不算完成。
 
@@ -67,7 +67,7 @@
 - 创作列表统一仓库布局：官方卡在前，个人卡分页（角色/场景/道具 12 条、剧本/模板 9 条）。
 - 官方角色/场景/道具可查看只读、可 Fork；官方剧本可从文档与剧本页打开副本。
 - 官方包不再内嵌素材字节，直接引用随应用分发的 `/media/...`，打开副本不依赖本地素材写入。
-- 创作侧栏「声音」资源库：官方循环组合/环境/一次性音效与本机音频可试听、上传、删除；声音绑定方向见资产专项 §5.3。
+- 创作侧栏「声音」资源库：官方循环组合/环境/一次性音效与本机音频可试听、上传、删除；道具事件音 v0.1（拾取/使用/查看/放下）已贯通本地/HTTP/后端、详情页试听与 `@item` 运行时触发；资产专项 §5.3。
 - 用户文档分五段：开始使用 / 工作台 / 写作 / 分享与发布 / 参考。
 - 已关闭的旧体验缺口：纵向角色卡、立绘管理、道具图、舞台分层、阅读交互、VN 效果、教程/剧本卡、AXS 日常写法、音频逐层混音、工程大纲与章节。
 - 工作台已去 AI：见 V14 与 ADR-031。
@@ -104,7 +104,7 @@
 pnpm dev            # 桌面应用（默认入口）
 pnpm dev:web        # 浏览器宿主：http://localhost:5174
 pnpm gates          # typecheck + 单测 + 覆盖率 + lint + 引用/尺寸等门禁
-pnpm e2e:desktop    # 桌面态 Playwright（当前 96 passed + 1 skipped）
+pnpm e2e:desktop    # 桌面态 Playwright（当前 103 passed + 1 skipped）
 pnpm build          # 构建桌面应用
 ```
 
@@ -433,7 +433,7 @@ pnpm build          # 构建桌面应用
 | V19 可嵌入分片 v1 | 已完成 | 2026-11-27 | `packages/core/src/{fragment,fragmentPackage}.ts`、`apps/web/src/features/fragment/{echoFragment,protocol,fragmentHostClient,FragmentStage,FragmentSandboxPage,FragmentHostPage,FragmentEmbedPage}.ts(x)`、`e2e/{fragment-sandbox,fragment-host,fragment-devices}.spec.ts`、`docs/user/publish/fragments.md` | 契约/无头运行时/检查点恢复；JSON 包导出导入；postMessage/DOM 协议（源窗口+origin、幂等、state/environment）；三模式沙盒与 iframe 宿主；分片体检；官方「旧店来信」3 出口/关系 IO/立绘；宿主接入文档；移动端无横向溢出 + 键盘焦点推进；core 180、web 411 + 3 skipped、`gates` 0、`e2e:desktop` 93 passed + 1 skipped、`build` 成功；截图 `v19-fragment-sandbox.png`、`v19-fragment-official.png`、`v19-fragment-mobile.png`、`v19-fragment-host.png` | 后续专项：手柄硬件真机、`.axsp-fragment` zip/资产打包、跨 origin 配置、exit effects 改写、Tauri 下载走查 |
 | V20 稿本工作台 | 进行中（第一版 + 长篇迭代） | 2026-11-28 | `packages/core/src/manuscript.ts`、`packages/editor-core/src/storage/{contractManuscript,memoryDocuments,memory,sqlite/sqliteProject,sqlite/backend,axsp,axspRemap}.ts`、`apps/web/src/features/studio/manuscript/*`、`apps/web/src/shared/storage/{httpStorageProvider,httpProjectPlayMeta,index,axspImport}.ts`、`e2e/manuscript.spec.ts`、`docs/user/studio/manuscript.md` | 章节树/子章、正文、Beat 映射、引用、按章批注、版本快照；Memory/SQLite 契约与 `.axsp` 往返；导入重映射；Markdown/TXT 导入、Markdown 导出、全文检索、同级排序、1.2 秒防抖自动保存；E2E 建稿本→引用/批注/快照→保存→回读→导入长稿/检索/排序/自动保存/导出→防抖窗口内切视图仍回读；core 184、editor-core 216、web 420 + 3 skipped、`gates` 0、`e2e:desktop` 94 passed + 1 skipped、`build` 成功；截图 `v20-manuscript.png`、`v20-manuscript-long.png` | 行内批注锚点、版本 diff、多人协作、真实作者长篇验证、小说→AXS 模板未做；稿本只引用 ID，不复制数值 |
 | V21 世界容器与迁移 | 进行中（Gate 2 最小切片） | 2026-11-29 | `packages/core/src/{worldV2,worldV2Normalize,worldV2Validate,worldV2Migrate,worldV2Package}.ts`、`worldV2*.test.ts`、`packages/editor-core/src/{worldMigration,worldMigrationStore,worldTransfer}.ts`、`storage/{worldLibrary,memoryWorlds,contractWorldLibrary}.ts`、`storage/sqlite/{sqliteWorlds,backend}.ts`、`storage/sqlite/sqliteProject.ts`、`apps/web/src/features/studio/pages/{WorldListPage,WorldDetailPage,WorldMapEditorPage}.tsx`、`apps/web/src/features/studio/worldLibrary/*`（含地图设置/底图上传）、`apps/web/src/shared/hooks/useWorlds.ts`、`storage/worldFiles.ts`、组件与测试 | World/Entity/Map/Lens/Pin/Route/Story schema；坏数据归一；父级/变体/透镜/pin/路线校验；V16/V17 迁移保留旧 id 与跨图路线；Markdown 导出；`axiforge-world` JSON 包；项目迁移适配器；本地世界库（Memory/SQLite，HTTP 明示缺席）；项目↔世界绑定契约与删除清理；迁移可同时绑定、失败回滚；世界包导入/导出与覆盖回滚；世界库/世界主页/绑定 UI/项目卡世界徽标；官方世界只读/Fork/seed；70 Beat / 7 章官方长篇「潮汐档案」；最小地图编辑（放点/拖动/连线/秘密/底图/保存）；Gate 0S 作者/读者原型与自动走查；[ADR-032](ADR/032-world-container-binding-visibility.md) 为提案；core 196、editor-core 241、web 446 + 4 skipped、E2E 97 + 1 skipped、`gates` 0、`build` 成功 | V22 完整地图工作台（透镜/图层/子图/读者状态）、`.axsp` 世界快照、HTTP 世界 API、正式 Gate 0S 记录未做；ADR-032 待复核 |
-| V22 地图工作台 v2 | 进行中（子图 + 透镜/图层 + 读者预览） | 2026-11-30 | `apps/web/src/features/studio/pages/WorldMapEditorPage.tsx`、`worldLibrary/{WorldMapCanvas,WorldPlaceInspector,WorldMapBreadcrumb,WorldMapLensBar,WorldMapLensControls,WorldMapReaderPreview,WorldMapToolRail,worldMapDraft}.ts(x)` | 放地点/拖动/连线/秘密可见性/底图导入与地图设置/显式保存/⌘S/离开确认；`mapTrail` 父链面包屑；官方只读 pin 下钻，可编辑地图检查器进入子地图；透镜切换/新建，自动带独立图层；图层行可勾选/取消，画布按透镜与可见图层过滤 pin；读者预览隐藏工具栏/检查器/非 reader pin，保留透镜切换，并可沿子图 pin 下钻；新增透镜 id 撞车自动加后缀；`worldMapDraft.test.ts` 10 条；E2E 世界图→旧城区→店内、势力/地理切换、新建势力透镜、隐藏/恢复图层、Fork 后隐藏底图、读者预览隐藏秘密地点；截图 `v22-submap-{world,city,interior,editable}.png`、`v22-lens-{faction,physical,add-menu,authored}.png`、`v22-layer-{toggle,hidden}.png`、`v22-reader-preview.png` | 地图图、读者地点卡/已知未知/迷雾、1000 pin 预算未做 |
+| V22 地图工作台 v2 | 进行中（子图 + 透镜/图层 + 读者预览 + 迷雾/读者发现状态 + 地图图 + 千点预算 + 作者建图） | 2026-12-05 | `apps/web/src/features/studio/pages/WorldMapEditorPage.tsx`、`apps/web/src/features/studio/components/WorldSections.tsx`、`worldLibrary/{WorldMapCanvas,WorldPlaceInspector,WorldMapBreadcrumb,WorldMapLensBar,WorldMapLensControls,WorldMapReaderPreview,WorldMapReaderPlaceCard,WorldMapOfficialView,WorldMapFog,WorldMapToolRail,WorldMapGraphView,WorldMapPinButton,WorldMapZoomControls,worldMapDraft,worldMapGraph,worldMapViewport,worldReaderDiscovery}.ts(x)`、`packages/core/src/worldReaderState.ts`、`packages/editor-core/src/storage/{worldLibrary,memoryWorlds,contractWorldLibrary}.ts`、`storage/sqlite/{sqliteWorlds,backend}.ts`、`apps/web/src/shared/hooks/useWorlds.ts`、`packages/ui/src/components/Badge.tsx`、`e2e/world-library.spec.ts` | 放地点/拖动/连线/秘密可见性/底图导入与地图设置/显式保存/⌘S/离开确认；`mapTrail` 父链面包屑；官方只读 pin 下钻，可编辑地图检查器进入子地图；透镜切换/新建，自动带独立图层；图层行可勾选/取消，画布按透镜与可见图层过滤 pin；读者预览隐藏工具栏/检查器/非 reader pin，保留透镜切换，并可沿子图 pin 下钻；读者地点卡显示类型/名称/摘要与子图入口；读者可从起点预览：起点显示「从这里开始」，点击起点沿路线揭示相邻地点；新增透镜 id 撞车自动加后缀；**2026-12-05 追加**：读者视图两处防泄漏（未知 pin 完全不渲染，不再在真实坐标画「?」；只画 reader 路线，揭示只沿两端都在当前透镜读者视野内的路线）、迷雾视觉（SVG mask 开孔 + 走廊 + 点阵纹理）、读者发现状态作为世界级读层持久化（core 类型 + Memory/SQLite + 契约判据，独立 `world_reader_states` 表，不进世界文档，导出/公开不带读者进度，官方世界可写，删世界连带清）、透镜 tab 键盘导航（roving tabindex + ←/→/Home/End）、换透镜/图层后选中 pin 只有仍可见才保留（`pinStaysVisible`）、共享 `Badge` 补 `shrink-0 whitespace-nowrap`、官方只读地图页抽成 `WorldMapOfficialView`（编辑器页 399→357 行）；判据：`worldReaderState.test.ts` 5 条、`worldReaderDiscovery.test.ts` 4 条、`worldMapDraft.test.ts` 12 条、`worldMapGraph.test.ts` 5 条、`worldMapViewport.test.ts` 8 条、世界库契约新增读者发现状态 1 条；E2E 世界图→旧城区→店内、势力/地理切换、新建势力透镜、隐藏/恢复图层、Fork 后隐藏底图、读者预览隐藏秘密地点、地点卡→子图→返回编辑、从起点揭示相邻地点、退出重进保留已发现、子图按起点播种、恢复全部已知、透镜键盘导航、手机 390×844 读者预览不横向溢出、地图图点节点进图、千点预算（1000 pin 不堆满 DOM / 聚合点可点开放大 / 适配画布）；截图 `v22-submap-{world,city,interior,editable}.png`、`v22-lens-{faction,physical,add-menu,authored}.png`、`v22-layer-{toggle,hidden}.png`、`v22-reader-preview.png`、`v22-reader-place-card.png`、`v22-reader-{unknown,known}.png`；core 203、axs 182、editor-core 243、web 474 + 4 skipped、admin 39、`gates` 0、`e2e:desktop` 103 passed + 1 skipped | 公开端过滤、HTTP 世界 API 未做；`.axsp` 世界快照**已做**（2026-12-06，见 §14.12 与 ADR-032 §2 第 4 条）；迷雾半径固定（44–120px）不做逐 pin 半径；读者发现状态只按地图分桶、不随世界包迁移；读者进度尚未接进播放器运行时；聚合只在超预算时出现、聚合态下不画路线、聚合网格固定 16×10；E2E 用 Memory provider，重载不保留（持久化由 SQLite 实现与契约覆盖） |
 | V23 世界发布与传播 | 未开始 | | `docs/PLAN-world-map.md` §15 | 方向调研已入册；待公开世界页/地图分享/世界卡；见 §15.9 | 依赖 V12 身份与权限 |
 
 ---
@@ -452,10 +452,10 @@ pnpm build          # 构建桌面应用
 
 ### 6.2 当前基线读数（更新后同步修改）
 
-- `pnpm gates`：0
-- `pnpm e2e:desktop`：84 passed + 1 skipped（E52 一次全量 flake，孤跑/复跑绿）
-- Web 单测：387 passed + 3 skipped；后端：213 passed
-- `pnpm build`：成功
+- `pnpm gates`：0（core 203、axs 182、editor-core 243、web 474 + 4 skipped、admin 39；2026-12-05 实测）
+- `pnpm e2e:desktop`：103 passed + 1 skipped（2026-12-05 全量实测）
+- Web 单测：474 passed + 4 skipped；后端：213 passed（2026-11-30 读数，本轮未重跑）
+- `pnpm build`：成功（2026-12-05）
 - 文件大小：新文件 ≤ 400 行
 
 ### 6.2.1 动效基线（2026-11-24 已落地）

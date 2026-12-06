@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyWorld, normalizeWorldV2, type WorldDocument, type WorldDocumentV2 } from "@axiforge/core";
+import { emptyWorld, normalizeWorldV2, type WorldDocument, type WorldDocumentV2, type WorldReaderState } from "@axiforge/core";
 import { MemoryStorageProvider } from "./storage/memory";
 import type { StorageError, StorageResult } from "./storage/types";
 import type { ProjectBundle } from "./storage/records";
@@ -132,6 +132,18 @@ class FakeWorldLibrary implements WorldLibrary {
 
   async unbindProject(projectId: string): Promise<StorageResult<void>> {
     return err({ code: "not_found", entity: "world-binding", id: projectId });
+  }
+
+  async loadReaderState(worldId: string): Promise<StorageResult<WorldReaderState>> {
+    return err({ code: "not_found", entity: "world-reader-state", id: worldId });
+  }
+
+  async saveReaderState(): Promise<StorageResult<WorldReaderState>> {
+    return err({ code: "io", detail: "fake 不支持读者状态" });
+  }
+
+  async clearReaderState(worldId: string): Promise<StorageResult<void>> {
+    return err({ code: "not_found", entity: "world-reader-state", id: worldId });
   }
 }
 

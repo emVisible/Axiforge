@@ -19,9 +19,9 @@ import type {
   StoryPackage,
   Transition,
 } from "./ir";
+import type { ItemSoundBindings } from "./itemSounds";
 import { relationCompileContext } from "./relationMeta";
 import { worldFromPlayMeta } from "./world";
-
 // ============================================================
 // 编译器输入（存储态同构；JSON 列以 Record 透传）
 // ============================================================
@@ -62,7 +62,7 @@ export interface CompilerCharacterInput {
 export interface CompilerItemInput {
   id: string;
   assetId: string;
-  asset?: { id: string; name: string; category?: string | null; imagePath?: string | null } | null;
+  asset?: { id: string; name: string; category?: string | null; imagePath?: string | null; soundBindings?: ItemSoundBindings | null } | null;
 }
 
 export interface CompilerProjectInput {
@@ -122,6 +122,7 @@ const INSTRUCTION_FIELDS: Record<string, string[]> = {
   wait: ["op", "ms"],
   choice: ["op", "options"],
   map: ["op", "action", "target"],
+  item: ["op", "action", "item"],
 };
 
 function normalizeInstruction(raw: unknown): Instruction | null {
@@ -146,7 +147,6 @@ function normalizeInstruction(raw: unknown): Instruction | null {
   }
   return out as unknown as Instruction;
 }
-
 function buildScript(
   narrative: Record<string, unknown>,
   outgoingEdges: CompilerEdgeInput[],
@@ -312,6 +312,7 @@ export function compileStory(input: CompilerProjectInput): StoryPackage {
       name: asset.name,
       category: asset.category ?? null,
       imagePath: asset.imagePath ?? null,
+      ...(asset.soundBindings ? { soundBindings: asset.soundBindings } : {}),
     });
   }
 

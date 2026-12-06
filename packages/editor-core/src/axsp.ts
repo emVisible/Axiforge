@@ -14,7 +14,13 @@ import { unzipSync, zipSync } from "fflate";
 import type { ProjectBundle, StoredCharacter } from "./storage/types";
 import { err, ok, type StorageResult } from "./storage/types";
 import { classifyAssetRef } from "./storage/assets";
-import { normalizeManuscript, normalizeWorldDocument } from "@axiforge/core";
+import {
+  normalizeManuscript,
+  normalizeWorldDocument,
+  parseWorldArtifact,
+  serializeWorldArtifact,
+  type WorldArtifact,
+} from "@axiforge/core";
 
 export const AXSP_FORMAT = "axsp";
 export const AXSP_VERSION = 2;
@@ -23,6 +29,12 @@ const AXSP_V1_VERSION = 1;
 const MANIFEST_ENTRY = "manifest.json";
 const PROJECT_ENTRY = "project.json";
 const CHARACTERS_ENTRY = "characters.json";
+/**
+ * 世界快照（ADR-032 §2 第 4 条）：`.axsp` 携带**导出时刻**的世界 JSON，读者不会因为
+ * 作者后来改图而看到半截状态。可选条目——没有绑定世界的工程没有这一项，旧包也照样能读。
+ * 读者发现状态**不进这里**：它是读层，不是作品内容。
+ */
+const WORLD_ENTRY = "world.json";
 
 export interface AxspManifest {
   readonly format: typeof AXSP_FORMAT;
@@ -35,6 +47,8 @@ export interface AxspManifest {
   readonly assets: readonly string[];
   /** 包内角色清单（character id） */
   readonly characters: readonly string[];
+  /** 包内世界快照的 id；没有世界快照时缺席 */
+  readonly world?: string;
 }
 
 export interface AxspBundle {
@@ -42,12 +56,15 @@ export interface AxspBundle {
   readonly project: ProjectBundle;
   readonly characters: readonly StoredCharacter[];
   readonly assets: Readonly<Record<string, Uint8Array>>;
+  /** 导出时刻的世界快照；旧包/未绑定世界的包没有这一项 */
+  readonly world?: WorldArtifact;
 }
 
 export interface AxspInput {
   readonly project: ProjectBundle;
   readonly characters?: readonly StoredCharacter[];
   readonly assets?: Readonly<Record<string, Uint8Array>>;
+  readonly world?: WorldArtifact;
 }
 
 const JSON_ENCODE = (text: string): Uint8Array => {
@@ -75,6 +92,7 @@ export function packAxsp(input: AxspInput): StorageResult<Uint8Array> {
     exportedAt: new Date().toISOString(),
     assets: refs,
     characters: characters.map((c) => c.id),
+    ...(input.world ? { world: input.world.world.id } : {}),
   };
   try {
     const entries: Record<string, Uint8Array> = {
@@ -82,6 +100,9 @@ export function packAxsp(input: AxspInput): StorageResult<Uint8Array> {
       [PROJECT_ENTRY]: JSON_ENCODE(JSON.stringify(project, null, 2)),
       [CHARACTERS_ENTRY]: JSON_ENCODE(JSON.stringify(characters, null, 2)),
     };
+    if (input.world) {
+      entries[WORLD_ENTRY] = JSON_ENCODE(serializeWorldArtifact(input.world));
+    }
     for (const ref of refs) entries[ref] = assets[ref]!;
     return ok(zipSync(entries, { level: 6 }));
   } catch (cause) {
@@ -149,7 +170,30 @@ export function unpackAxsp(bytes: Uint8Array | string): StorageResult<AxspBundle
   }
   const normalized = normalizeBundle(project.data);
   if (!normalized.ok) return normalized;
-  return ok({ manifest: manifest.data, project: normalized.data, characters: characters.data, assets });
+  /*
+   * 世界快照：**存在就必须合法**。包内声明的世界读不出来，说明这个包不完整——
+   * 与「清单缺素材」同一档，不能装作没看见把工程导进去（作者会以为地图跟着走了）。
+   */
+  let world: WorldArtifact | undefined;
+  const worldEntry = entries[WORLD_ENTRY];
+  if (worldEntry) {
+    const parsed = parseWorldArtifact(JSON_DECODE(worldEntry));
+    if (!parsed.artifact) {
+      return err({
+        code: "corrupted",
+        entity: "axsp",
+        detail: `世界快照损坏：${parsed.issues.join("；")}`,
+      });
+    }
+    world = parsed.artifact;
+  }
+  return ok({
+    manifest: manifest.data,
+    project: normalized.data,
+    characters: characters.data,
+    assets,
+    ...(world ? { world } : {}),
+  });
 }
 
 /** v1 纯 JSON 信封只读解析（归一化为 v2 束形态：无角色、无内嵌素材） */

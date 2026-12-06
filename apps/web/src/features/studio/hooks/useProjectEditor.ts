@@ -64,9 +64,8 @@ import { draftFromProject } from "@/features/writer/lib/projection";
 import {
   bundleToResponse,
   getStorageProvider,
-  exportProjectAsAxsp,
-  saveBinaryFile,
 } from "@/shared/storage";
+import { exportProjectFile } from "./exportProjectFile";
 import type { StorageProvider } from "@axiforge/editor-core";
 
 
@@ -700,16 +699,7 @@ export function useProjectEditor(id: string) {
   const exportProjectAxsp = useCallback(async () => {
     const p = providerRef.current;
     if (!p || !id) return;
-    const res = await exportProjectAsAxsp(p, id);
-    if (!res.ok) {
-      showToast(`导出失败：${res.error.code}`, "error");
-      return;
-    }
-    const saved = await saveBinaryFile(
-      `${project?.title || "工程"}.axsp`,
-      res.data,
-    );
-    if (saved) showToast("已导出 .axsp");
+    await exportProjectFile(p, id, project?.title || "", showToast);
   }, [id, project, showToast]);
 
   const saveWriter = async () => {

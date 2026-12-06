@@ -157,6 +157,8 @@ function printInstruction(
       return [
         `@map ${instr.action}${instr.target ? ` ${instr.target}` : ""}`,
       ];
+    case "item":
+      return [`@item ${instr.action}${instr.item ? ` ${instr.item}` : ""}`];
     case "say": {
       const name = (instr.speaker ?? reverseRole(instr.characterId ?? "", roles)).trim();
       // 说话人解不出来时不能印成 `: 台词`：那一行回读会被 `parseDialogueLine` 的 `[^:(]+` 拒掉，

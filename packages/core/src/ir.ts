@@ -6,14 +6,13 @@
  *
  * 该文件是 IR 的唯一 TS 真相源；后端编译器产出的 JSON 必须与之一致。
  */
-
+import type { ItemInstruction, ItemSoundBindings } from "./itemSounds";
 import type { RelationsMeta } from "./relationMeta";
 import type { MapInstruction } from "./map";
 import type { WorldDocument } from "./world";
 // ============================================================
 // 条件 / 效果（语义详见 conditions.ts）
 // ============================================================
-
 export type ConditionSourceType =
   | "memory"
   | "flag"
@@ -251,7 +250,7 @@ export type Instruction =
   | FxInstruction
   | WaitInstruction
   | ChoiceInstruction
-  | MapInstruction;
+  | MapInstruction | ItemInstruction;
 
 export type InstructionOp = Instruction["op"];
 
@@ -342,6 +341,7 @@ export interface ItemRef {
   name: string;
   category?: string | null;
   imagePath?: string | null;
+  soundBindings?: ItemSoundBindings;
 }
 
 /** 成就定义（v2 Ginkgo） */

@@ -6,7 +6,7 @@
  */
 
 import type { ProjectBundle } from "@axiforge/editor-core";
-import type { CompilerProjectInput } from "@axiforge/core";
+import type { CompilerProjectInput, ItemSoundBindings } from "@axiforge/core";
 
 /**
  * 存储态工程束 + 角色库 → 编译器输入（桌面断网试玩链路）。
@@ -41,6 +41,7 @@ export function bundleToCompilerInput(
     name: string;
     category?: string | null;
     imagePath?: string | null;
+    soundBindings?: ItemSoundBindings | null;
   }[] = [],
 ): CompilerProjectInput {
   const assetById = new Map(sceneAssets.map((a) => [a.id, a]));
@@ -92,7 +93,13 @@ export function bundleToCompilerInput(
           id: r.id,
           assetId: r.assetId,
           asset: asset
-            ? { id: asset.id, name: asset.name, category: asset.category ?? null, imagePath: asset.imagePath ?? null }
+            ? {
+                id: asset.id,
+                name: asset.name,
+                category: asset.category ?? null,
+                imagePath: asset.imagePath ?? null,
+                ...(asset.soundBindings ? { soundBindings: asset.soundBindings } : {}),
+              }
             : null,
         };
       }),

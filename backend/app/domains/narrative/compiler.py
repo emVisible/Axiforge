@@ -422,6 +422,7 @@ class StoryCompiler:
                     name=item.name,
                     category=item.category,
                     imagePath=item.image_path,
+                    soundBindings=item.sound_bindings if isinstance(item.sound_bindings, dict) else None,
                 )
             )
         return refs

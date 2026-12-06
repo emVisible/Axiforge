@@ -7,7 +7,11 @@ import {
   type WorldLibrary,
   type WorldSummary,
 } from "@axiforge/editor-core";
-import { serializeWorldArtifact, type WorldDocumentV2 } from "@axiforge/core";
+import {
+  serializeWorldArtifact,
+  type WorldDocumentV2,
+  type WorldReaderState,
+} from "@axiforge/core";
 import { getStorageProvider } from "@/shared/storage";
 import { forkWorldDocument, newWorldDocument } from "@/features/studio/worldLibrary/worldDefaults";
 
@@ -17,6 +21,7 @@ const WORLD_KEYS = {
   capability: ["worlds", "capability"] as const,
   detail: (id: string) => ["worlds", "detail", id] as const,
   bindings: (worldId: string) => ["worlds", "bindings", worldId] as const,
+  readerState: (worldId: string) => ["worlds", "reader-state", worldId] as const,
   projectBindingsAll: ["worlds", "project-bindings"] as const,
   projectBindings: (ids: readonly string[]) =>
     ["worlds", "project-bindings", ids.join(",")] as const,
@@ -192,6 +197,47 @@ export const useImportWorldPackage = () => {
       return unwrap(await importWorldArtifact(library, text, { overwrite }), "世界包导入失败");
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: WORLD_KEYS.all }),
+  });
+};
+
+/** 读者发现记录；从未记录返回 null，读取失败才抛错——两者不能混成同一种「空」。 */
+export const useWorldReaderState = (worldId: string, enabled = true) =>
+  useQuery({
+    queryKey: WORLD_KEYS.readerState(worldId),
+    enabled: Boolean(worldId) && enabled,
+    queryFn: async (): Promise<WorldReaderState | null> => {
+      const library = await requireWorldLibrary();
+      const result = await library.loadReaderState(worldId);
+      if (result.ok) return result.data;
+      if (result.error.code === "not_found") return null;
+      throw new Error(`读者发现记录读取失败：${result.error.detail || result.error.code}`);
+    },
+  });
+
+export const useSaveWorldReaderState = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (state: WorldReaderState): Promise<WorldReaderState> => {
+      const library = await requireWorldLibrary();
+      return unwrap(await library.saveReaderState(state), "读者发现记录保存失败");
+    },
+    onSuccess: (state) =>
+      queryClient.setQueryData(WORLD_KEYS.readerState(state.worldId), state),
+  });
+};
+
+export const useClearWorldReaderState = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (worldId: string): Promise<void> => {
+      const library = await requireWorldLibrary();
+      const result = await library.clearReaderState(worldId);
+      if (!result.ok && result.error.code !== "not_found") {
+        throw new Error(`读者发现记录清除失败：${result.error.detail || result.error.code}`);
+      }
+    },
+    onSuccess: (_void, worldId) =>
+      queryClient.setQueryData(WORLD_KEYS.readerState(worldId), null),
   });
 };
 

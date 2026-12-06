@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { MemoryStorageProvider, unpackAxsp } from "@axiforge/editor-core";
+import { emptyWorldV2, type WorldDocumentV2 } from "@axiforge/core";
 import { describe, expect, it } from "vitest";
-import { exportProjectAsAxsp, importProjectFromAxsp } from "./index";
+import {
+  exportProjectAsAxsp,
+  importProjectFromAxsp,
+  loadBoundWorldSnapshot,
+} from "./index";
 
 /**
  * `.axsp` 往返的**完整字段**等价（S13-2 期间的第 4 个同类缺口自查）。
@@ -151,5 +156,95 @@ describe(".axsp 往返不漏字段", () => {
     );
     const bytes = await receiver.readAsset(got.data.imagePath!);
     expect(bytes.ok && [...bytes.data]).toEqual([...png]);
+  });
+});
+
+/**
+ * 世界快照：`.axsp` 携带导出时刻的世界（ADR-032 §2 第 4 条）。
+ * 往返判据必须落在「导入后**绑定**也接上了」这一格——只验字节进去、没绑定，作者打开工程仍然看不到地图。
+ */
+describe(".axsp 世界快照往返", () => {
+  async function projectWithWorld(provider: MemoryStorageProvider, world: WorldDocumentV2) {
+    const created = await provider.createProject({ title: "带世界的工程" });
+    if (!created.ok) throw new Error("create failed");
+    const saved = await provider.worldLibrary.save(world);
+    if (!saved.ok) throw new Error(`world save failed：${saved.error.code}`);
+    const bound = await provider.worldLibrary.bindProject(world.id, created.data.id);
+    if (!bound.ok) throw new Error("bind failed");
+    return created.data.id;
+  }
+
+  it("绑定的世界随包走：导入后世界落地并绑定到新工程", async () => {
+    const world: WorldDocumentV2 = { ...emptyWorldV2("交汇港"), id: "world:jiaohui" };
+    const source = new MemoryStorageProvider();
+    const id = await projectWithWorld(source, world);
+
+    const snapshot = await loadBoundWorldSnapshot(source, id);
+    if (!snapshot.ok || !snapshot.world) throw new Error("世界快照没组装出来");
+
+    const packed = await exportProjectAsAxsp(source, id, { world: snapshot.world });
+    if (!packed.ok) throw new Error(`导出失败：${packed.error.code}`);
+
+    const receiver = new MemoryStorageProvider();
+    const issues: string[] = [];
+    const imported = await importProjectFromAxsp(receiver, packed.data, {
+      onWorldIssue: (m) => issues.push(m),
+    });
+    if (!imported.ok) throw new Error(`导入失败：${imported.error.code}`);
+
+    expect(issues).toEqual([]);
+    const binding = await receiver.worldLibrary.bindingForProject(imported.data.id);
+    expect(binding.ok).toBe(true);
+    if (!binding.ok) return;
+    expect(binding.data.worldId).toBe(world.id);
+
+    const landed = await receiver.worldLibrary.load(world.id);
+    expect(landed.ok).toBe(true);
+    if (!landed.ok) return;
+    expect(landed.data.title).toBe("交汇港");
+  });
+
+  it("同 id 世界已存在且内容不同：不覆盖，导入为副本并绑定副本", async () => {
+    const world: WorldDocumentV2 = { ...emptyWorldV2("交汇港"), id: "world:jiaohui" };
+    const source = new MemoryStorageProvider();
+    const id = await projectWithWorld(source, world);
+    const snapshot = await loadBoundWorldSnapshot(source, id);
+    if (!snapshot.ok || !snapshot.world) throw new Error("世界快照没组装出来");
+    const packed = await exportProjectAsAxsp(source, id, { world: snapshot.world });
+    if (!packed.ok) throw new Error("导出失败");
+
+    const receiver = new MemoryStorageProvider();
+    const existing = await receiver.worldLibrary.save({
+      ...world,
+      logline: "接收方自己的版本",
+    });
+    if (!existing.ok) throw new Error("preload world failed");
+
+    const issues: string[] = [];
+    const imported = await importProjectFromAxsp(receiver, packed.data, {
+      onWorldIssue: (m) => issues.push(m),
+    });
+    if (!imported.ok) throw new Error("导入失败");
+    expect(issues.join("\n")).toContain("导入为副本");
+
+    const binding = await receiver.worldLibrary.bindingForProject(imported.data.id);
+    if (!binding.ok) throw new Error("导入后没有绑定");
+    expect(binding.data.worldId).not.toBe(world.id);
+    const copy = await receiver.worldLibrary.load(binding.data.worldId);
+    if (!copy.ok) throw new Error("副本读不到");
+    expect(copy.data.title).toBe("交汇港（导入副本）");
+    // 原世界没有被覆盖
+    const original = await receiver.worldLibrary.load(world.id);
+    expect(original.ok && original.data.logline).toBe("接收方自己的版本");
+  });
+
+  it("没有绑定世界的工程：导出不带 world，导入不产生世界", async () => {
+    const provider = new MemoryStorageProvider();
+    const created = await provider.createProject({ title: "无世界" });
+    if (!created.ok) throw new Error("create failed");
+    const packed = await exportProjectAsAxsp(provider, created.data.id);
+    if (!packed.ok) throw new Error("导出失败");
+    const unpacked = unpackAxsp(packed.data);
+    expect(unpacked.ok && unpacked.data.world).toBeUndefined();
   });
 });

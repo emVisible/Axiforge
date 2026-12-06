@@ -236,12 +236,12 @@ export default function PlayerPage() {
       setStage(next);
       trackUnlocks(next);
       syncStageAudio(next);
-      playOneShotsFromDirectives(v);
+      playOneShotsFromDirectives(v, pkg?.items);
       setView(v);
       syncMapDirectives(v.directives);
       if (projectId) showAchievementUnlocks(v, projectId);
     },
-    [syncStageAudio, playOneShotsFromDirectives, trackUnlocks, projectId, showAchievementUnlocks, syncMapDirectives],
+    [syncStageAudio, playOneShotsFromDirectives, trackUnlocks, projectId, showAchievementUnlocks, syncMapDirectives, pkg?.items],
   );
 
   const codexSyncRef = useRef<string>("{}");
@@ -276,7 +276,7 @@ export default function PlayerPage() {
       setStage(next);
       trackUnlocks(next);
       syncStageAudio(next);
-      playOneShotsFromDirectives(v);
+      playOneShotsFromDirectives(v, p.items);
       setView(v);
     },
     [syncStageAudio, playOneShotsFromDirectives, trackUnlocks],

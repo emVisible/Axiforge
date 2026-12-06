@@ -64,6 +64,7 @@ class AssetItem(Base):
     rarity = Column(String(20), default="普通")
     mechanism_tags = Column(JSONB, default=list)
     effects = Column(JSONB, default=list)
+    sound_bindings = Column(JSONB, default=dict)
     image_path = Column(String(500), nullable=True)
 
     author_id = Column(String(255), default="anonymous")

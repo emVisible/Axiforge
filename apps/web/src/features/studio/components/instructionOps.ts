@@ -21,6 +21,7 @@ export const OP_META: { op: InstructionOp; label: string }[] = [
   { op: "wait", label: "等待" },
   { op: "choice", label: "分支" },
   { op: "map", label: "地图指令" },
+  { op: "item", label: "物品事件" },
 ];
 
 export const OP_LABEL: Record<string, string> = Object.fromEntries(
@@ -63,5 +64,7 @@ export function defaultInstruction(op: InstructionOp): Instruction {
       return { op: "choice", options: [{ label: "" }] };
     case "map":
       return { op: "map", action: "open", target: null };
+    case "item":
+      return { op: "item", action: "use", item: "" };
   }
 }

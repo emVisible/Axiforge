@@ -99,6 +99,7 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
     rarity TEXT NOT NULL DEFAULT '普通',
     mechanism_tags TEXT NOT NULL DEFAULT '[]',
     effects TEXT NOT NULL DEFAULT '[]',
+    sound_bindings TEXT NOT NULL DEFAULT '{}',
     image_path TEXT,
     author_id TEXT,
     is_public INTEGER NOT NULL DEFAULT 0,
@@ -211,6 +212,11 @@ export const SCHEMA_MIGRATIONS: readonly string[] = [
     updated_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_world_bindings_world ON world_bindings(world_id);
+  /* 读者发现状态是读层：不进 worlds.document_json，世界导出/公开时不会把它带走 */
+  CREATE TABLE IF NOT EXISTS world_reader_states (
+    world_id TEXT PRIMARY KEY,
+    state_json TEXT NOT NULL
+  );
   `,
 ];
 
@@ -247,6 +253,11 @@ const COLUMN_PATCHES: readonly {
     table: "asset_items",
     column: "catalog_version",
     ddl: "ALTER TABLE asset_items ADD COLUMN catalog_version TEXT",
+  },
+  {
+    table: "asset_items",
+    column: "sound_bindings",
+    ddl: "ALTER TABLE asset_items ADD COLUMN sound_bindings TEXT NOT NULL DEFAULT '{}'",
   },
   {
     table: "asset_scenes",

@@ -1,3 +1,5 @@
+import { useRef, type KeyboardEvent } from "react";
+
 import type { WorldLensKind, WorldMapV2 } from "@axiforge/core";
 
 import { WORLD_LENS_KIND_LABELS, WORLD_LENS_PRESET_KINDS } from "./worldDefaults";
@@ -13,11 +15,29 @@ export default function WorldMapLensBar({
   onAddLens?: (kind: WorldLensKind) => void;
   onToggleLayer?: (layerId: string, visible: boolean) => void;
 }) {
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   if (map.lenses.length <= 1 && !onAddLens) return null;
   const activeLens = map.lenses.find((lens) => lens.id === map.activeLensId) ?? map.lenses[0];
   const missing = onAddLens
     ? WORLD_LENS_PRESET_KINDS.filter((kind) => !map.lenses.some((lens) => lens.kind === kind))
     : [];
+
+  const moveTo = (index: number) => {
+    const count = map.lenses.length;
+    const next = (index + count) % count;
+    tabRefs.current[next]?.focus();
+    onChange(map.lenses[next]!.id);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = map.lenses.findIndex((lens) => lens.id === map.activeLensId);
+    if (index < 0) return;
+    if (event.key === "ArrowRight") moveTo(index + 1);
+    else if (event.key === "ArrowLeft") moveTo(index - 1);
+    else if (event.key === "Home") moveTo(0);
+    else if (event.key === "End") moveTo(map.lenses.length - 1);
+    else return;
+    event.preventDefault();
+  };
 
   return (
     <div className="border-b border-border bg-surface">
@@ -25,16 +45,19 @@ export default function WorldMapLensBar({
         role="tablist"
         aria-label="地图透镜"
         className="flex flex-wrap items-center gap-1.5 px-4 py-2"
+        onKeyDown={onKeyDown}
       >
         <span className="mr-1 text-2xs font-medium text-ink-faint">透镜</span>
-        {map.lenses.map((lens) => {
+        {map.lenses.map((lens, index) => {
           const active = lens.id === map.activeLensId;
           return (
             <button
               key={lens.id}
+              ref={(node) => { tabRefs.current[index] = node; }}
               type="button"
               role="tab"
               aria-selected={active}
+              tabIndex={active ? 0 : -1}
               className={[
                 "rounded-full border px-2.5 py-1 text-2xs transition-colors",
                 active

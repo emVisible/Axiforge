@@ -1,7 +1,10 @@
-import type { WorldEntityV2, WorldPinV2, WorldVisibility } from "@axiforge/core";
+import { useState } from "react";
+import type { WorldEntityV2, WorldMapScale, WorldPinV2, WorldVisibility } from "@axiforge/core";
 
-import { Badge, Button, Input, Textarea } from "@/shared/components/ui";
-import { WORLD_ENTITY_KIND_LABELS } from "./worldDefaults";
+import { Badge, Button, Input, Select, Textarea } from "@/shared/components/ui";
+import { WORLD_ENTITY_KIND_LABELS, WORLD_MAP_SCALE_LABELS } from "./worldDefaults";
+
+const SUB_MAP_SCALES: readonly WorldMapScale[] = ["region", "city", "site", "interior", "route"];
 
 export default function WorldPlaceInspector({
   entity,
@@ -12,6 +15,7 @@ export default function WorldPlaceInspector({
   onDelete,
   childMapTitle,
   onOpenChildMap,
+  onCreateSubMap,
 }: {
   entity: WorldEntityV2 | undefined;
   pin: WorldPinV2 | undefined;
@@ -21,7 +25,9 @@ export default function WorldPlaceInspector({
   onDelete: () => void;
   childMapTitle?: string;
   onOpenChildMap?: () => void;
+  onCreateSubMap?: (scale: WorldMapScale) => void;
 }) {
+  const [subMapScale, setSubMapScale] = useState<WorldMapScale>("region");
   if (!entity || !pin) {
     return (
       <div className="flex h-full flex-col items-center justify-center px-5 text-center">
@@ -43,6 +49,30 @@ export default function WorldPlaceInspector({
         <Button variant="secondary" size="sm" onClick={onOpenChildMap}>
           进入子地图{childMapTitle ? ` · ${childMapTitle}` : ""}
         </Button>
+      )}
+      {onCreateSubMap && !pin.opensMapId && (
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-ink-muted">子地图</p>
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <Select
+                label="尺度"
+                value={subMapScale}
+                onChange={(event) => setSubMapScale(event.target.value as WorldMapScale)}
+              >
+                {SUB_MAP_SCALES.map((scale) => (
+                  <option key={scale} value={scale}>{WORLD_MAP_SCALE_LABELS[scale]}</option>
+                ))}
+              </Select>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => onCreateSubMap(subMapScale)}>
+              创建子地图
+            </Button>
+          </div>
+          <p className="mt-2 text-2xs leading-relaxed text-ink-faint">
+            子图挂在这个地点上，默认用地点名；建好直接进去，面包屑可以回到这张图。
+          </p>
+        </div>
       )}
       <Input
         label="名称"

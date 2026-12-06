@@ -73,6 +73,22 @@ describe("engine — 演出与显式分支", () => {
     expect(view.directives[0]).toMatchObject({ op: "map", action: "goto", target: "店" });
   });
 
+  it("@item 作为演出指令交给渲染器，不改变运行时状态", () => {
+    const pkg = explicitBranchPackage();
+    pkg.beats[0]!.script.unshift({
+      op: "item",
+      action: "use",
+      item: "黄铜铃与钥匙",
+    });
+    const { state, view } = start(pkg);
+    expect(view.directives[0]).toEqual({
+      op: "item",
+      action: "use",
+      item: "黄铜铃与钥匙",
+    });
+    expect(state.vars.flags).toEqual({});
+  });
+
   it("start 把关系注册表的初值写进运行时（后续增量有基准）", () => {
     const pkg: StoryPackage = {
       ...explicitBranchPackage(),

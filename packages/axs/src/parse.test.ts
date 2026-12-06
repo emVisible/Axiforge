@@ -372,6 +372,18 @@ describe("指令取值不在合法集合里时不许静默通过（演出层三�
     expect(printAxs(parseAxs("# 拍\n@camera zoom big\n"))).not.toContain("NaN");
   });
 
+  it("`@item` 解析事件与道具名，打印可往返；未知事件与缺道具名都要说", () => {
+    const doc = parseAxs("# 拍\n@item use 黄铜铃与钥匙\n");
+    expect(doc.beats[0]!.script[0]).toEqual({
+      op: "item",
+      action: "use",
+      item: "黄铜铃与钥匙",
+    });
+    expect(printAxs(doc)).toContain("@item use 黄铜铃与钥匙");
+    expect(warns("# 拍\n@item 使用 黄铜铃\n", "物品事件")).toHaveLength(1);
+    expect(warns("# 拍\n@item use\n", "缺少道具名")).toHaveLength(1);
+  });
+
   it("文档里给过的写法一条都不许报（对照组）", () => {
     const doc = parseAxs(
       [

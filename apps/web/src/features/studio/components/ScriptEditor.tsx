@@ -10,6 +10,7 @@ import { Input, Select, Textarea, cn, labelSm } from "@/shared/components/ui";
 import ChoiceOptionsEditor from "./ChoiceOptionsEditor";
 import BgInstructionFields from "./BgInstructionFields";
 import AudioInstructionFields from "./AudioInstructionFields";
+import ItemInstructionFields from "./ItemInstructionFields";
 
 interface RoleOption {
   characterRefId: string;
@@ -317,7 +318,6 @@ export default function ScriptEditor({
                 placeholder="voice 资源"
               />
             )}
-
             {inst.op === "show" && (
               <>
                 {characterField(inst.characterId, (v) =>
@@ -379,14 +379,12 @@ export default function ScriptEditor({
                 onChange={(next) => patch(i, next)}
               />
             )}
-
             {(inst.op === "bgm" || inst.op === "se" || inst.op === "ambience") && (
               <AudioInstructionFields
                 value={inst}
                 onChange={(next) => patch(i, next)}
               />
             )}
-
             {inst.op === "wait" && (
               <Input
                 label="等待（毫秒）"
@@ -397,13 +395,15 @@ export default function ScriptEditor({
                 }
               />
             )}
-
             {inst.op === "choice" && (
               <ChoiceOptionsEditor
                 options={inst.options}
                 nodes={nodes}
                 onChange={(options) => patch(i, { ...inst, options })}
               />
+            )}
+            {inst.op === "item" && (
+              <ItemInstructionFields value={inst} onChange={(next) => patch(i, next)} />
             )}
           </div>
         </div>

@@ -1,4 +1,5 @@
 import {
+  isOfficialWorldId,
   remapCharacterIds,
   remapInstructionAssets,
   remapManuscriptSceneRefs,
@@ -11,8 +12,58 @@ import type {
   StorageError,
   StorageProvider,
   StorageResult,
+  WorldLibrary,
 } from "@axiforge/editor-core";
+import type { WorldArtifact } from "@axiforge/core";
 import { getCreatorId } from "@/shared/lib/creatorId";
+
+export interface AxspImportOptions {
+  /**
+   * 世界快照导入过程中的可读说明（副本改名、绑定失败、存储不支持世界库）。
+   * 世界是**附加信息**：它失败不回滚工程，但必须说出来，不能悄悄少一张地图。
+   */
+  readonly onWorldIssue?: (message: string) => void;
+}
+
+/**
+ * 把包内世界落进接收方世界库，返回可绑定的 id。
+ *
+ * 冲突策略沿用「导入 = 新副本」：同 id 且内容不同时**不覆盖**作者现有正典，改 id 存副本。
+ * 官方 id 同样降级为个人副本——导入得到的世界不是官方世界，不能继承那个前缀。
+ */
+async function importWorldSnapshot(
+  library: WorldLibrary,
+  artifact: WorldArtifact,
+): Promise<{ ok: true; worldId: string; warning?: string } | { ok: false; detail: string }> {
+  const incoming = isOfficialWorldId(artifact.world.id)
+    ? { ...artifact.world, id: `world:local/${artifact.world.id.slice("world:official/".length)}` }
+    : artifact.world;
+
+  const existing = await library.load(incoming.id);
+  if (existing.ok) {
+    if (JSON.stringify(existing.data) === JSON.stringify(incoming)) {
+      return { ok: true, worldId: existing.data.id };
+    }
+    const copy = {
+      ...incoming,
+      id: `${incoming.id}-axsp-${Date.now().toString(36)}`,
+      title: `${incoming.title}（导入副本）`,
+    };
+    const saved = await library.save(copy);
+    if (!saved.ok) return { ok: false, detail: `世界副本保存失败：${saved.error.code}` };
+    return {
+      ok: true,
+      worldId: saved.data.id,
+      warning: `世界「${incoming.title}」已存在且内容不同，已导入为副本`,
+    };
+  }
+  if (existing.error.code !== "not_found") {
+    return { ok: false, detail: `读世界失败：${existing.error.code}` };
+  }
+  const saved = await library.save(incoming);
+  if (!saved.ok) return { ok: false, detail: `世界保存失败：${saved.error.code}` };
+  return { ok: true, worldId: saved.data.id };
+}
 
 /** `StorageError` 没有统一的 `detail` 字段（`not_found` 只有 entity/id），所以逐类取一句人话 */
 function describe(e: StorageError): string {
@@ -48,10 +99,11 @@ function describe(e: StorageError): string {
 export async function importProjectFromAxsp(
   provider: StorageProvider,
   bytes: Uint8Array | string,
+  options?: AxspImportOptions,
 ): Promise<StorageResult<ProjectMeta>> {
   const unpacked = unpackAxsp(bytes);
   if (!unpacked.ok) return unpacked;
-  const { project, characters, assets } = unpacked.data;
+  const { project, characters, assets, world } = unpacked.data;
 
   // 工程先建：它是唯一有删除方法的那一半，先建起来后面的每个出口才有得回滚
   // （`remapCharacterIds` 只重映射角色引用，`meta.title` 原样，标题可以直接取）
@@ -200,6 +252,24 @@ export async function importProjectFromAxsp(
       assetId: ref.assetId,
     });
     if (!r.ok) return rollback(r);
+  }
+  // 世界快照最后落：它是附加于工程的内容，失败不回滚工程，但要说出口
+  if (world) {
+    const library = provider.worldLibrary;
+    if (!library) {
+      options?.onWorldIssue?.("这个工程带世界快照，但当前存储不支持世界库；世界没有导入");
+    } else {
+      const imported = await importWorldSnapshot(library, world);
+      if (!imported.ok) {
+        options?.onWorldIssue?.(`世界没有导入：${imported.detail}`);
+      } else {
+        if (imported.warning) options?.onWorldIssue?.(imported.warning);
+        const bound = await library.bindProject(imported.worldId, newId);
+        if (!bound.ok) {
+          options?.onWorldIssue?.(`世界已导入，但绑定到工程失败：${bound.error.code}`);
+        }
+      }
+    }
   }
   // 回一份补写之后的元信息：`created.data` 是 createProject 的产物，只有 title 是真的
   return { ok: true, data: { ...created.data, ...metaPatch } };

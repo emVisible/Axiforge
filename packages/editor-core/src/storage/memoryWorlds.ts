@@ -1,9 +1,11 @@
-import type { WorldDocumentV2 } from "@axiforge/core";
+import type { WorldDocumentV2, WorldReaderState } from "@axiforge/core";
 import { err, ok, type StorageResult } from "./types";
 import {
   worldForStorage,
   worldSummaryOf,
   isOfficialWorldId,
+  readerStateForStorage,
+  readerStateWorldIdOf,
   type WorldBinding,
   type WorldLibrary,
   type WorldSaveOptions,
@@ -18,6 +20,7 @@ interface WorldRow {
 export class MemoryWorldLibrary implements WorldLibrary {
   private readonly rows = new Map<string, WorldRow>();
   private readonly bindings = new Map<string, WorldBinding>();
+  private readonly readerStates = new Map<string, WorldReaderState>();
 
   constructor(
     private readonly nowIso: () => string = () => new Date().toISOString(),
@@ -58,6 +61,7 @@ export class MemoryWorldLibrary implements WorldLibrary {
     for (const [projectId, binding] of this.bindings) {
       if (binding.worldId === id) this.bindings.delete(projectId);
     }
+    this.readerStates.delete(id);
     return ok(undefined);
   }
 
@@ -99,5 +103,28 @@ export class MemoryWorldLibrary implements WorldLibrary {
     return this.bindings.delete(projectId)
       ? ok(undefined)
       : err({ code: "not_found", entity: "world-binding", id: projectId });
+  }
+
+  async loadReaderState(worldId: string): Promise<StorageResult<WorldReaderState>> {
+    const state = this.readerStates.get(worldId);
+    return state
+      ? ok(state)
+      : err({ code: "not_found", entity: "world-reader-state", id: worldId });
+  }
+
+  async saveReaderState(state: WorldReaderState): Promise<StorageResult<WorldReaderState>> {
+    const parsed = readerStateForStorage(state, readerStateWorldIdOf(state));
+    if (!parsed.ok) return parsed;
+    if (!this.rows.has(parsed.data.worldId)) {
+      return err({ code: "not_found", entity: "world", id: parsed.data.worldId });
+    }
+    this.readerStates.set(parsed.data.worldId, parsed.data);
+    return ok(parsed.data);
+  }
+
+  async clearReaderState(worldId: string): Promise<StorageResult<void>> {
+    return this.readerStates.delete(worldId)
+      ? ok(undefined)
+      : err({ code: "not_found", entity: "world-reader-state", id: worldId });
   }
 }

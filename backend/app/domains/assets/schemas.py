@@ -1,7 +1,7 @@
 # --- from schemas/asset.py ---
 
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -81,6 +81,7 @@ class AssetItemCreate(BaseModel):
     rarity: str = "普通"
     mechanism_tags: List[str] = []
     effects: List[str] = []
+    sound_bindings: Dict[str, Optional[str]] = {}
     image_path: Optional[str] = None
     author_id: str = "anonymous"
     is_public: bool = False
@@ -93,6 +94,7 @@ class AssetItemUpdate(BaseModel):
     rarity: Optional[str] = None
     mechanism_tags: Optional[List[str]] = None
     effects: Optional[List[str]] = None
+    sound_bindings: Optional[Dict[str, Optional[str]]] = None
     image_path: Optional[str] = None
     is_public: Optional[bool] = None
 
@@ -105,6 +107,7 @@ class AssetItemResponse(BaseModel):
     rarity: str
     mechanism_tags: List[str]
     effects: List[str]
+    sound_bindings: Optional[Dict[str, Optional[str]]] = None
     image_path: Optional[str] = None
     author_id: str
     is_public: bool

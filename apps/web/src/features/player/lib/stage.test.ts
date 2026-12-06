@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { Instruction } from "@axiforge/core";
+import type { Instruction, ItemRef } from "@axiforge/core";
 
-import { EMPTY_STAGE, extractOneShots, foldStage } from "./stage";
+import { EMPTY_STAGE, extractItemSounds, extractOneShots, foldStage } from "./stage";
 
 describe("舞台折叠的资产语义", () => {
   it("目录 id 解析成媒体路径，叠层省略 layer 时用素材自带图层", () => {
@@ -42,6 +42,28 @@ describe("舞台折叠的资产语义", () => {
     expect(stage.ambienceVolume).toBe(0.4);
     expect(stage.bgm).toBe("group:rain-piano");
     expect(extractOneShots(script).se).toEqual(["/media/audio/bell.mp3"]);
+  });
+
+  it("@item 按名字或 id 找道具，只产出有绑定的事件音", () => {
+    const items: ItemRef[] = [
+      {
+        id: "i1",
+        name: "黄铜铃与钥匙",
+        soundBindings: { use: "audio-se:brass-bell", pickup: null },
+      },
+    ];
+    const cues = extractItemSounds(
+      [
+        { op: "item", action: "use", item: "黄铜铃与钥匙" },
+        { op: "item", action: "inspect", item: "i1" },
+        { op: "item", action: "pickup", item: "i1" },
+        { op: "item", action: "drop", item: "不存在" },
+      ],
+      items,
+    );
+    expect(cues).toEqual([
+      { itemId: "i1", action: "use", sound: "/media/audio/bell.mp3" },
+    ]);
   });
 
   it("@ambience none 停掉环境层", () => {

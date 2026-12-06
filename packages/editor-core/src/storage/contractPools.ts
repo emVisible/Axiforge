@@ -27,6 +27,7 @@ export function runStoragePoolContractSuite(
         mechanismTags: ["开锁"],
         effects: ["开启地窖"],
         imagePath: null,
+        soundBindings: { use: "audio-se:brass-bell", pickup: null },
         isPublic: false,
         authorId: "contract-author",
         updatedAt: "",
@@ -40,6 +41,7 @@ export function runStoragePoolContractSuite(
       const hit = mine.ok ? mine.data.find((i) => i.id === id) : undefined;
       expect(hit?.name).toBe("铜钥匙");
       expect(hit?.mechanismTags).toEqual(["开锁"]);
+      expect(hit?.soundBindings).toEqual({ use: "audio-se:brass-bell", pickup: null });
 
       expect((await p.saveItem({ ...hit!, rarity: "传说" })).ok).toBe(true);
       const reread = await p.listItems({ authorId: "contract-author" });

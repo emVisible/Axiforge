@@ -23,6 +23,7 @@ export function storedItemToResponse(i: StoredAssetItem): AssetItemResponse {
     effects: [...i.effects],
     mechanism_tags: [...i.mechanismTags],
     image_path: i.imagePath,
+    sound_bindings: { ...i.soundBindings },
     author_id: i.authorId ?? "",
     is_public: i.isPublic,
     catalog_key: i.catalogKey ?? null,

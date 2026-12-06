@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultWorldLens,
+  emptyWorldReaderState,
   emptyWorldV2,
   normalizeWorldV2,
+  withKnownPins,
   type WorldDocumentV2,
+  type WorldReaderState,
 } from "@axiforge/core";
 import type { StorageProvider } from "./types";
 
@@ -203,6 +206,68 @@ export function runStorageWorldLibraryContractSuite(
 
       const listed = await library.list();
       expect(listed.ok && listed.data).toEqual([]);
+    });
+
+    it("读者发现状态：独立于世界文档往返、可清空、官方世界也可写", async () => {
+      const p = await makeProvider();
+      const library = p.worldLibrary;
+      if (!library) throw new Error("该 Provider 未提供世界库");
+      const world = sampleWorld();
+
+      const missing = await library.loadReaderState(world.id);
+      expect(missing.ok).toBe(false);
+      if (!missing.ok) expect(missing.error.code).toBe("not_found");
+      expect((await library.clearReaderState(world.id)).ok).toBe(false);
+
+      const orphan = await library.saveReaderState(
+        withKnownPins(emptyWorldReaderState("world:ghost"), "map:city", ["pin:shop"]),
+      );
+      expect(orphan.ok).toBe(false);
+      if (!orphan.ok) expect(orphan.error.code).toBe("not_found");
+
+      expect((await library.save(world)).ok).toBe(true);
+      const seeded = await library.saveReaderState(
+        withKnownPins(emptyWorldReaderState(world.id), "map:city", ["pin:shop", "pin:shop"]),
+      );
+      expect(seeded.ok).toBe(true);
+      const loaded = await library.loadReaderState(world.id);
+      expect(loaded.ok && loaded.data).toEqual({
+        version: 1,
+        worldId: world.id,
+        known: { "map:city": ["pin:shop"] },
+      });
+
+      // 读层不能污染作者数据：世界文档里不能长出读者进度
+      const untouched = await library.load(world.id);
+      expect(untouched.ok && untouched.data).toEqual(normalizeWorldV2(world).world);
+
+      const foreign = await library.saveReaderState(null as unknown as WorldReaderState);
+      expect(foreign.ok).toBe(false);
+      if (!foreign.ok) expect(foreign.error.code).toBe("corrupted");
+
+      const blank = await library.saveReaderState({
+        ...emptyWorldReaderState(world.id),
+        worldId: "  ",
+      });
+      expect(blank.ok).toBe(false);
+      if (!blank.ok) expect(blank.error.code).toBe("corrupted");
+
+      const official = { ...sampleWorld(), id: "world:official/test", title: "官方示例" };
+      expect((await library.save(official, { allowOfficial: true })).ok).toBe(true);
+      const onOfficial = await library.saveReaderState(
+        withKnownPins(emptyWorldReaderState(official.id), "map:city", ["pin:shop"]),
+      );
+      expect(onOfficial.ok).toBe(true);
+
+      expect((await library.clearReaderState(world.id)).ok).toBe(true);
+      const cleared = await library.loadReaderState(world.id);
+      expect(cleared.ok).toBe(false);
+      if (!cleared.ok) expect(cleared.error.code).toBe("not_found");
+
+      expect((await library.remove(world.id)).ok).toBe(true);
+      expect((await library.save(world)).ok).toBe(true);
+      const afterRecreate = await library.loadReaderState(world.id);
+      expect(afterRecreate.ok).toBe(false);
     });
   });
 }

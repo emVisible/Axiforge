@@ -1,9 +1,11 @@
-import type { WorldAccess, WorldCanonStatus, WorldDocumentV2 } from "@axiforge/core";
+import type { WorldAccess, WorldCanonStatus, WorldDocumentV2, WorldReaderState } from "@axiforge/core";
 import { err, ok, type StorageResult } from "../types";
 import {
   worldForStorage,
   worldSummaryOf,
   isOfficialWorldId,
+  readerStateForStorage,
+  readerStateWorldIdOf,
   type WorldBinding,
   type WorldBindingMode,
   type WorldLibrary,
@@ -145,6 +147,7 @@ export class SqliteWorldLibrary implements WorldLibrary {
       if (!exists.length) return err({ code: "not_found", entity: "world", id });
       await this.backend.transactional([
         { sql: `DELETE FROM world_bindings WHERE world_id = ?`, params: [id] },
+        { sql: `DELETE FROM world_reader_states WHERE world_id = ?`, params: [id] },
         { sql: `DELETE FROM worlds WHERE id = ?`, params: [id] },
       ]);
       return ok(undefined);
@@ -221,6 +224,64 @@ export class SqliteWorldLibrary implements WorldLibrary {
         : err({ code: "not_found", entity: "world-binding", id: projectId });
     } catch (cause) {
       return err({ code: "io", detail: "解绑世界失败", cause });
+    }
+  }
+
+  async loadReaderState(worldId: string): Promise<StorageResult<WorldReaderState>> {
+    try {
+      const rows = await this.backend.select<{ state_json: string }>(
+        `SELECT state_json FROM world_reader_states WHERE world_id = ?`,
+        [worldId],
+      );
+      if (!rows.length) {
+        return err({ code: "not_found", entity: "world-reader-state", id: worldId });
+      }
+      const parsed = parseJson<unknown>(
+        rows[0]!.state_json,
+        "world_reader_states.state_json",
+        worldId,
+        null,
+      );
+      if (!parsed.ok) return parsed;
+      return readerStateForStorage(parsed.data, worldId);
+    } catch (cause) {
+      return err({ code: "io", detail: "读取读者发现记录失败", cause });
+    }
+  }
+
+  async saveReaderState(state: WorldReaderState): Promise<StorageResult<WorldReaderState>> {
+    const parsed = readerStateForStorage(state, readerStateWorldIdOf(state));
+    if (!parsed.ok) return parsed;
+    try {
+      const world = await this.backend.select<{ id: string }>(
+        `SELECT id FROM worlds WHERE id = ?`,
+        [parsed.data.worldId],
+      );
+      if (!world.length) {
+        return err({ code: "not_found", entity: "world", id: parsed.data.worldId });
+      }
+      await this.backend.execute(
+        `INSERT INTO world_reader_states (world_id, state_json) VALUES (?, ?)
+         ON CONFLICT(world_id) DO UPDATE SET state_json = excluded.state_json`,
+        [parsed.data.worldId, JSON.stringify(parsed.data)],
+      );
+      return ok(parsed.data);
+    } catch (cause) {
+      return err({ code: "io", detail: "保存读者发现记录失败", cause });
+    }
+  }
+
+  async clearReaderState(worldId: string): Promise<StorageResult<void>> {
+    try {
+      const result = await this.backend.execute(
+        `DELETE FROM world_reader_states WHERE world_id = ?`,
+        [worldId],
+      );
+      return result.rowsAffected > 0
+        ? ok(undefined)
+        : err({ code: "not_found", entity: "world-reader-state", id: worldId });
+    } catch (cause) {
+      return err({ code: "io", detail: "清除读者发现记录失败", cause });
     }
   }
 }

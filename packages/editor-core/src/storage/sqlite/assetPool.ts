@@ -6,6 +6,7 @@
  * 归属语义：全局池、不挂 project_id（与 backend assets/models.py 同构）。
  */
 
+import type { ItemSoundBindings } from "@axiforge/core";
 import { filterByVisibility } from "../visibility";
 import type {
   StoredAssetItem,
@@ -25,6 +26,7 @@ interface ItemRow {
   rarity: string;
   mechanism_tags: string;
   effects: string;
+  sound_bindings: string;
   image_path: string | null;
   author_id: string | null;
   is_public: number | boolean | null;
@@ -54,7 +56,7 @@ interface SceneRow {
 }
 
 const ITEM_COLS = `id, name, description, category, rarity, mechanism_tags, effects,
-  image_path, author_id, is_public, catalog_key, catalog_version, updated_at`;
+  sound_bindings, image_path, author_id, is_public, catalog_key, catalog_version, updated_at`;
 const SCENE_COLS = `id, name, description, location, atmosphere, era, world_setting,
   rules, tags, node_templates, states, image_path, author_id, is_public, catalog_key,
   catalog_version, updated_at`;
@@ -73,6 +75,10 @@ export async function listItems(
       if (!tags.ok) return tags;
       const effects = parseJson<string[]>(r.effects, "item.effects", r.id, []);
       if (!effects.ok) return effects;
+      const soundBindings = parseJson<ItemSoundBindings>(
+        r.sound_bindings, "item.sound_bindings", r.id, {},
+      );
+      if (!soundBindings.ok) return soundBindings;
       out.push({
         id: r.id,
         name: r.name,
@@ -81,6 +87,7 @@ export async function listItems(
         rarity: r.rarity,
         mechanismTags: tags.data,
         effects: effects.data,
+        soundBindings: soundBindings.data,
         imagePath: r.image_path,
         isPublic: asBool(r.is_public),
         authorId: r.author_id ?? null,
@@ -109,6 +116,7 @@ export async function saveItem(
       item.rarity,
       JSON.stringify(item.mechanismTags),
       JSON.stringify(item.effects),
+      JSON.stringify(item.soundBindings ?? {}),
       item.imagePath,
       item.authorId ?? defaultAuthorId,
       item.isPublic ? 1 : 0,
@@ -118,7 +126,7 @@ export async function saveItem(
     if (exists.length) {
       await backend.execute(
         `UPDATE asset_items SET name=?, description=?, category=?, rarity=?, mechanism_tags=?,
-         effects=?, image_path=?, author_id=?, is_public=?, updated_at=?,
+         effects=?, sound_bindings=?, image_path=?, author_id=?, is_public=?, updated_at=?,
          catalog_key=COALESCE(?, catalog_key), catalog_version=COALESCE(?, catalog_version)
          WHERE id=?`,
         [...values, item.catalogKey ?? null, item.catalogVersion ?? null, id],
@@ -126,9 +134,9 @@ export async function saveItem(
     } else {
       await backend.execute(
         `INSERT INTO asset_items (id, name, description, category, rarity, mechanism_tags,
-         effects, image_path, author_id, is_public, catalog_key, catalog_version, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, ...values.slice(0, 9), item.catalogKey ?? null, item.catalogVersion ?? null, values[9]],
+         effects, sound_bindings, image_path, author_id, is_public, catalog_key, catalog_version, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, ...values.slice(0, 10), item.catalogKey ?? null, item.catalogVersion ?? null, values[10]],
       );
     }
     return ok({ id });
@@ -151,10 +159,14 @@ export async function getItem(
     if (!tags.ok) return tags;
     const effects = parseJson<string[]>(r.effects, "item.effects", r.id, []);
     if (!effects.ok) return effects;
+    const soundBindings = parseJson<ItemSoundBindings>(
+      r.sound_bindings, "item.sound_bindings", r.id, {},
+    );
+    if (!soundBindings.ok) return soundBindings;
     return ok({
       id: r.id, name: r.name, description: r.description ?? "", category: r.category,
       rarity: r.rarity, mechanismTags: tags.data, effects: effects.data,
-      imagePath: r.image_path, isPublic: asBool(r.is_public),
+      soundBindings: soundBindings.data, imagePath: r.image_path, isPublic: asBool(r.is_public),
       authorId: r.author_id ?? null, updatedAt: r.updated_at,
       catalogKey: r.catalog_key, catalogVersion: r.catalog_version,
     });

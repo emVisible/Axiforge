@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Download, GitFork, Globe2, Trash2, Unlink } from "lucide-react";
 
-import type { WorldAccess } from "@axiforge/core";
+import type { WorldAccess, WorldMapScale } from "@axiforge/core";
 import { isOfficialWorldId } from "@axiforge/editor-core";
 import { getCreatorId } from "@/shared/lib/creatorId";
 import { routes } from "@/shared/lib/routes";
@@ -35,11 +35,19 @@ import {
   Textarea,
 } from "@/shared/components/ui";
 import WorldLibraryNotice from "../components/WorldLibraryNotice";
+import WorldMapGraphView from "../worldLibrary/WorldMapGraphView";
+import { addMapToWorld } from "../worldLibrary/worldMapDraft";
 import { WORLD_ACCESS_LABELS, WORLD_CANON_LABELS } from "../worldLibrary/worldDefaults";
 import { WorldMapsSection, WorldPlacesSection } from "../components/WorldSections";
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function newToken(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export default function WorldDetailPage() {
@@ -149,6 +157,21 @@ export default function WorldDetailPage() {
     try {
       const file = await exportWorldPackage(world.id);
       if (await saveWorldPackageFile(file.filename, file.text)) return;
+    } catch (error) {
+      setOpError(messageOf(error));
+    }
+  };
+
+  const createMap = async (input: { title: string; scale: WorldMapScale }) => {
+    if (!world) return;
+    setOpError(null);
+    const created = addMapToWorld(world, { mapId: `map:${newToken()}`, ...input });
+    if (!created) {
+      setOpError("这张地图没能建出来，请重试。");
+      return;
+    }
+    try {
+      await updateWorld.mutateAsync(created.world);
     } catch (error) {
       setOpError(messageOf(error));
     }
@@ -273,7 +296,24 @@ export default function WorldDetailPage() {
         </div>
       )}
 
-      <WorldMapsSection worldId={world.id} maps={world.maps} />
+      <WorldMapsSection
+        worldId={world.id}
+        maps={world.maps}
+        onCreateMap={official ? undefined : createMap}
+      />
+
+      {world.maps.length > 1 && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-base font-semibold text-ink">地图图</h2>
+          <WorldMapGraphView
+            world={world}
+            onOpenMap={(mapId: string) => navigate(routes.worldMap(world.id, mapId))}
+          />
+          <p className="mt-2 text-2xs text-ink-faint">
+            节点是地图，连线是子图关系；点节点进入那张地图。这里只读，不在画布上堆嵌套缩略图。
+          </p>
+        </section>
+      )}
 
       <WorldPlacesSection world={world} places={places} />
 

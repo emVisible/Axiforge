@@ -155,6 +155,7 @@ async def test_compile_instruction_set_v1(client: AsyncClient):
         {"op": "voice", "sound": "/uploads/v.ogg"},
         {"op": "narration", "text": "雨夜。", "rich": True},
         {"op": "move", "characterId": "c1", "position": "left", "ms": 250},
+        {"op": "item", "action": "use", "item": "黄铜铃与钥匙"},
         {"op": "say", "characterId": None, "text": "……", "rich": False},
     ]
     node = await client.post(
@@ -179,6 +180,7 @@ async def test_compile_instruction_set_v1(client: AsyncClient):
         "voice",
         "narration",
         "move",
+        "item",
         "say",
     ]
     ambience = next(i for i in beat["script"] if i["op"] == "ambience")
@@ -189,6 +191,8 @@ async def test_compile_instruction_set_v1(client: AsyncClient):
     assert camera["action"] == "zoom" and camera["scale"] == 1.3
     narration = next(i for i in beat["script"] if i["op"] == "narration")
     assert narration["rich"] is True
+    item = next(i for i in beat["script"] if i["op"] == "item")
+    assert item["action"] == "use" and item["item"] == "黄铜铃与钥匙"
 
 
 @pytest.mark.asyncio

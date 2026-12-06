@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { ArrowLeft, Eye, GitFork, MapPin, Settings } from "lucide-react";
+import { ArrowLeft, Eye, MapPin, Settings } from "lucide-react";
 
-import type { WorldDocumentV2, WorldVisibility } from "@axiforge/core";
+import type { WorldDocumentV2, WorldMapScale, WorldVisibility } from "@axiforge/core";
 import { isOfficialWorldId } from "@axiforge/editor-core";
 import { routes } from "@/shared/lib/routes";
 import { useForkWorld, useUpdateWorld, useWorld, useWorldLibraryCapability } from "@/shared/hooks/useWorlds";
@@ -15,8 +15,8 @@ import {
 import WorldLibraryNotice from "../components/WorldLibraryNotice";
 import WorldMapBreadcrumb from "../worldLibrary/WorldMapBreadcrumb";
 import WorldMapCanvas from "../worldLibrary/WorldMapCanvas";
-import WorldMapLensBar from "../worldLibrary/WorldMapLensBar";
 import WorldMapLensControls from "../worldLibrary/WorldMapLensControls";
+import WorldMapOfficialView from "../worldLibrary/WorldMapOfficialView";
 import WorldMapReaderPreview from "../worldLibrary/WorldMapReaderPreview";
 import WorldMapSettingsDialog from "../worldLibrary/WorldMapSettingsDialog";
 import WorldMapToolRail from "../worldLibrary/WorldMapToolRail";
@@ -28,6 +28,7 @@ import {
   findMap,
   movePin,
   nextPlaceName,
+  openSubMapForPin,
   setPinVisibility,
   updateMapSettings,
   updatePlaceText,
@@ -58,7 +59,6 @@ export default function WorldMapEditorPage() {
   const [connectFrom, setConnectFrom] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [previewLensId, setPreviewLensId] = useState<string | null>(null);
   const [readerPreview, setReaderPreview] = useState(false);
 
   useEffect(() => {
@@ -70,7 +70,6 @@ export default function WorldMapEditorPage() {
   }, [worldQuery.data, draft?.id]);
 
   useEffect(() => {
-    setPreviewLensId(null);
     setSelectedPinId(null);
     setConnectFrom(null);
   }, [mapId]);
@@ -163,6 +162,17 @@ export default function WorldMapEditorPage() {
     setDraft(setPinVisibility(draft, mapId, selectedPin.id, visibility));
   };
 
+  const createSubMap = (scale: WorldMapScale) => {
+    if (!draft || !selectedPin) return;
+    const created = openSubMapForPin(draft, mapId, selectedPin.id, {
+      mapId: `map:${newToken()}`,
+      scale,
+    });
+    if (!created) return;
+    setDraft(created.world);
+    navigate(routes.worldMap(id, created.mapId));
+  };
+
   const fork = async () => {
     if (!draft) return;
     setSaveError(null);
@@ -223,55 +233,16 @@ export default function WorldMapEditorPage() {
   }
 
   if (official) {
-    const officialMap = previewLensId && map.lenses.some((lens) => lens.id === previewLensId)
-      ? { ...map, activeLensId: previewLensId }
-      : map;
     return (
-      <div className="flex h-full min-h-0 flex-col">
-        <WorkspaceHeader
-          variant="dense"
-          leading={
-            <button type="button" onClick={leaveMap} className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink">
-              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />世界
-            </button>
-          }
-          title={
-            <div className="flex min-w-0 items-center gap-2">
-              <WorldMapBreadcrumb world={draft} map={map} onOpenMap={(mapId) => navigate(routes.worldMap(id, mapId))} />
-              <Badge variant="default">尺度 · {WORLD_MAP_SCALE_LABELS[map.scale]}</Badge>
-              <Badge variant="amber">官方 · 只读</Badge>
-            </div>
-          }
-          actions={
-            <WorkspaceToolbar>
-              <Button size="sm" variant="secondary" icon={<GitFork className="h-3.5 w-3.5" />} onClick={fork} loading={forkWorld.isPending}>
-                Fork 为副本
-              </Button>
-            </WorkspaceToolbar>
-          }
-        />
-        <p className="border-b border-border bg-panel px-4 py-2 text-xs text-ink-muted">
-          官方地图只读；Fork 世界后才能编辑底图、地点与路线。
-        </p>
-        {saveError && <p role="alert" className="border-b border-danger/25 bg-danger/5 px-4 py-2 text-xs text-danger">{saveError}</p>}
-        <WorldMapLensBar map={officialMap} onChange={setPreviewLensId} />
-        <div className="min-h-0 flex-1 p-3">
-          <WorldMapCanvas
-            world={draft}
-            map={officialMap}
-            tool="select"
-            selectedPinId={null}
-            connectFrom={null}
-            readOnly
-            onAddPlace={() => {}}
-            onSelectPin={() => {}}
-            onConnectPin={() => {}}
-            onMovePin={() => {}}
-            onClear={() => {}}
-            onOpenPinMap={(childId) => navigate(routes.worldMap(id, childId))}
-          />
-        </div>
-      </div>
+      <WorldMapOfficialView
+        world={draft}
+        map={map}
+        saveError={saveError}
+        forking={forkWorld.isPending}
+        onLeave={leaveMap}
+        onFork={fork}
+        onOpenMap={(childId) => navigate(routes.worldMap(id, childId))}
+      />
     );
   }
 
@@ -341,8 +312,10 @@ export default function WorldMapEditorPage() {
         world={draft}
         map={map}
         mapId={mapId}
+        selectedPinId={selectedPinId}
         onChange={setDraft}
         onClear={() => { setSelectedPinId(null); setConnectFrom(null); }}
+        onClearConnect={() => setConnectFrom(null)}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -384,6 +357,7 @@ export default function WorldMapEditorPage() {
             onDelete={removeSelected}
             childMapTitle={childMap?.title}
             onOpenChildMap={childMapId ? () => navigate(routes.worldMap(id, childMapId)) : undefined}
+            onCreateSubMap={createSubMap}
           />
         </aside>
       </div>

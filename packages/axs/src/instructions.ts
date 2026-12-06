@@ -9,10 +9,12 @@
  * 所以本模块对"取值不在集合里"与"数字参数不是数字"各给一条 warning（**语义不变**：值仍照原样带着），
  * 与 `parse.ts` 里 `[if:` / 括号标记 / 同名裸引用那几条同形：只说出来，不改行为。
  */
+import { ITEM_SOUND_EVENT_KEYS } from "@axiforge/core";
 import type {
   CameraAction,
   FxKind,
   Instruction,
+  ItemSoundEvent,
   MapAction,
   TransitionKind,
 } from "@axiforge/core";
@@ -224,6 +226,26 @@ export function parseStageInstruction(
           op: "map",
           action: action as MapAction,
           target: tokens.slice(1).join(" ") || null,
+        },
+      };
+    }
+    case "item": {
+      const tokens = args.split(/\s+/).filter(Boolean);
+      const action = tokens[0] ?? "inspect";
+      const item = tokens.slice(1).join(" ");
+      warnUnknownToken(ITEM_SOUND_EVENT_KEYS, action, "物品事件", lineNo, diagnostics);
+      if (!item) {
+        diagnostics.push({
+          line: lineNo,
+          message: "`@item` 缺少道具名，这一行不会发声",
+          severity: "warning",
+        });
+      }
+      return {
+        instruction: {
+          op: "item",
+          action: action as ItemSoundEvent,
+          item,
         },
       };
     }

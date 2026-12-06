@@ -50,6 +50,7 @@ const DIRECTIVE_HINTS = [
   "@transition",
   "@fx",
   "@camera",
+  "@item",
   "@flag",
   "@memory",
   "@state",

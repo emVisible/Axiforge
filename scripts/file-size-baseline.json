@@ -1,6 +1,6 @@
 {
   "apps/web/src/features/player/pages/PlayerPage.tsx": 1221,
-  "apps/web/src/features/studio/hooks/useProjectEditor.ts": 1070,
+  "apps/web/src/features/studio/hooks/useProjectEditor.ts": 1060,
   "apps/web/src/features/studio/cut/TimelineShell.tsx": 713,
   "apps/web/src/features/studio/cut/CutStudioView.tsx": 655,
   "apps/web/src/features/studio/cut/outliner/OutlinerPanel.tsx": 584,

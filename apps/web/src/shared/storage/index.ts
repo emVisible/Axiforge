@@ -290,7 +290,15 @@ export async function exportProjectAsAxsp(
    * 可选的世界快照（ADR-032 §2 第 4 条：`.axsp` 带走**导出时刻**的世界）。
    * 组装留在这里而不是内部查库：调用方才知道「世界读失败时要不要提示」。
    */
-  options?: { readonly world?: WorldArtifact },
+  options?: {
+    readonly world?: WorldArtifact;
+    /**
+     * 世界快照自己引用的素材（底图 / 图层图 / pin 图标）。
+     * 它们不属于工程的 `collectAssetRefs`，不额外塞进来就会出现「JSON 跟着走了、图没走」
+     * ——导入到另一台机器看到的世界是一张没有底图的空画布。
+     */
+    readonly extraAssets?: Readonly<Record<string, Uint8Array>>;
+  },
 ): Promise<StorageResult<Uint8Array>> {
   const bundle = await provider.loadProject(projectId);
   if (!bundle.ok) return bundle;
@@ -300,7 +308,9 @@ export async function exportProjectAsAxsp(
     const got = await provider.getCharacter(role.characterRefId);
     if (got.ok) characters.push(got.data);
   }
-  const assets: Record<string, Uint8Array> = {};
+  const assets: Record<string, Uint8Array> = {
+    ...options?.extraAssets,
+  };
   for (const ref of collectAssetRefs(bundle.data, characters)) {
     const read = await provider.readAsset(ref);
     if (read.ok) assets[ref] = read.data;

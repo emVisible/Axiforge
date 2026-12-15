@@ -15,7 +15,15 @@
     "verbatimModuleSyntax": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    /* e2e 从仓库根跑，解析不到 apps/web/node_modules 下的 workspace 软链；
+       判据要直接 import 产品自己的解包器（结构与导入端同一份），所以补上源码映射。
+       paths 不带 baseUrl：从 TS 5 起相对 tsconfig 所在目录解析。 */
+    "paths": {
+      "@axiforge/core": ["./packages/core/src/index.ts"],
+      "@axiforge/axs": ["./packages/axs/src/index.ts"],
+      "@axiforge/editor-core": ["./packages/editor-core/src/index.ts"]
+    }
   },
   "include": ["e2e"]
 }

@@ -19,6 +19,7 @@ export * from "./worldV2Validate";
 export * from "./worldV2Migrate";
 export * from "./worldV2Package";
 export * from "./worldReaderState";
+export * from "./worldReaderReveal";
 export * from "./conditions";
 export * from "./engine";
 export * from "./compiler";

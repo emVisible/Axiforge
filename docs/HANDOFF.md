@@ -2,11 +2,28 @@
 
 > **后续执行入口：`docs/PLAN-core-experience.md`。上下文丢失后先读它，再动代码；进度以该文档第 5 节台账为准。产品方向：`docs/PLAN-product-direction.md`；关系型叙事：`docs/PLAN-relation-novel.md`；世界志地图：`docs/PLAN-world-map.md`；可嵌入分片：`docs/PLAN-embeddable-fragment.md`；边玩边改：`docs/PLAN-live-authoring.md`；AXS 日常语法：`docs/PLAN-axs-everyday.md`；创作者体验：`docs/PLAN-creator-experience.md`；视觉/音频资产专项：`docs/PLAN-visual-audio-assets.md`。**
 
-- **当前恢复点 2026-12-06 21:4x（`.axsp` 世界快照；优先于下方所有历史快照）**
+- **当前恢复点 2026-12-15 09:3x（世界地图面板闭环 + V12 账户页；优先于下方所有历史快照）**
   - **仓库**：`main`@`e2ec87e`（已推送 `origin/main`）；V22 与本轮改动已入库；`backend/uv.lock`、`providers/__init__.py`、`Clearance/`、`content/reference/`、`vibe_images/` 仍未纳入提交。
-  - **做掉**：`.axsp` 容器新增可选 `world.json`（ADR-032 §2 第 4 条）。导出取项目绑定世界的**导出时刻**快照；导入时同 id 且内容不同存「（导入副本）」并绑定到新工程，官方 id 降级为个人副本；读者发现状态不进包；包内世界损坏判 `corrupted`，不静默当没有。世界导入失败不阻断工程导入，但页面会说出来。
+  - **做掉**：`.axsp` 容器新增可选 `world.json`（ADR-032 §2 第 4 条）。导出取项目绑定世界的**导出时刻**快照；**底图/图层图/pin 图标的字节也一起进包**（工程侧 `collectAssetRefs` 看不到它们，只装 JSON 会得到一张空画布）；导入时同 id 且内容不同存「（导入副本）」并绑定到新工程，官方 id 降级为个人副本；读者发现状态不进包；包内世界损坏判 `corrupted`，不静默当没有。世界导入失败不阻断工程导入，但页面会说出来。
+  - **界面路径已验**：`e2e/world-snapshot.spec.ts` 走真按钮（新建世界 → 放点连线 → 绑定 → 编辑器「导出」→ 下载 → 用产品解包器读回），钉住 world.json、manifest.world 与底图字节；去掉 extraAssets 时该条红在 `Received array: []`。
+  - **2026-12-12 续做（读者进度接播放器）**：绑定了 V2 世界的工程里，`@map goto/unlock <目标>` 不再无效。目标按 pin id / pin 标签 / 实体 id / 实体名字命中（不要求写地图 id），点亮目标与读者视野内的相邻地点，写入世界读层（不进世界文档、不进存档）。规则下沉到 `packages/core/src/worldReaderReveal.ts`（读者预览与播放器共用一份），`features/studio/worldLibrary/worldReaderDiscovery.ts` 与 `worldMapDraft.ts` 改为重导出。判据：core `worldReaderReveal.test.ts` 5 条、web `player/lib/worldReveal.test.ts` 4 条；把 `revealByTarget` 的调用换成空实现时后者红 2 条。
+  - **读者进度仍有的限度**：播放器异步建追踪器，就绪前那几拍的 `@map` 不补记；揭示只沿当前透镜、reader 可见的路线，秘密 pin 不参与。
+  - **2026-12-13 续做（阅读器世界地图面板接 V2）**：绑定了 V2 世界的工程，`@map open` 打开的是新面板（`PlayerWorldMapPanel`）：按已知集渲染点与线，未发现与秘密 pin 都不渲染，`@map open <地图 id 或标题>` 可指定图，没命中时落在「已有点亮」的那张。取数规则外提为 `player/lib/worldMapPanelModel.ts`（选图/已知点/已知线三件），判据 3 条；把 `knownPinsOf` 的已知过滤去掉时红 2 条。旧项目级 `WorldDocument` 工程仍走旧面板；读库那一趟不画任何面板，避免闪一下旧界面。
+  - **限度**：这次**没有做 UI 视觉走查**——临时截图脚本里「建工程→剧本模式注入 `@map`→保存→试玩」这条注入路径三次都没把文本写进去（`insertText` 也不行），停手删脚本，没有硬凑证据。
+  - **2026-12-14 续做（补上界面闭环，并抓到两个真缺陷）**：`e2e/player-world-map.spec.ts` 按玩家真实动作走通（开图→空态→Esc→推进→第二拍再开图→点地点卡）。
+    - ① 开场与续玩第一拍的 `@map open/goto` 原先被**静默跳过**：只有推进才走 `syncMapDirectives`，`beginStory`/`continueSaved` 都没走。已补。
+    - ② 地点按钮把 `ent:cb3f…` 内部 id 当名字显示（`pin.label` 为 null 时没回退到实体名）。已改为实体名优先。
+    - 副作用消费者并入 `usePlayerMap(setOverlay, onDirectives)`：地图的三种入口共用一处，不再各漏一段。
+    - 判据：E2E 1 条（开场空态 / 推进点亮 / 地点卡）；通知订阅另有单测 1 条。
+  - **2026-12-14 22:1x（M 键收口）**：`M` 的判据从 `pkg?.world` 改为 `pkg`——V2 工程的 `pkg.world` 恒为 null，原先按 M 毫无反应；开哪张面板由 `PlayerMapLayer` 判定，完全没有世界的工程仍由旧覆盖层给「这部作品还没有世界志」。判据：`player-world-map.spec.ts` 末尾加「Esc 关图 → M 再开 → 灯塔仍在」；把判据改回 `pkg?.world` 时该条红在「走过的地方会点亮」不可见。
   - **G1**：导出/导入动作外提到 `features/studio/hooks/exportProjectFile.ts` / `lib/importAxspFile.ts`；`useProjectEditor` 1070→1059（基线 1060）、`ProjectListPage` 406→384。
-  - **读数**：`pnpm gates` 0；core 203、axs 182、editor-core **246**（+3）、web **479 + 4 skipped**（+3）、admin 39；`pnpm e2e:desktop` **104 passed + 1 skipped**；`pnpm build` 成功。
+  - **读数**（2026-12-15 复量）：`pnpm gates` 0；core 208、axs 182、editor-core 246、web **487 + 4 skipped**、admin 39；`pnpm e2e:desktop` **107 passed + 1 skipped**；`pnpm build` 成功。
+  - **门禁观测（2026-12-15）**：`pnpm gates` 曾因 `safe-delete` 拒批删 `packages/core/coverage/.tmp`（一次 50 个）而红在 `test:coverage`；把 `packages/*/coverage` 移走后即过。属于环境批量删除确认，不是覆盖率阈值、也不是代码回归。
+  - **2026-12-15（review 收口 + V12 账户页）**：
+    - review 两条修掉：`exportProjectFile.ts` 从 `studio/hooks/` 移到 `studio/lib/`（它不是 hook）；`worldAssetRefs` 补 `entity.icon`。
+    - V12 账户页：会话异步回来后回填昵称/邮箱输入框（原先首帧空串，看着像没绑邮箱）；桌面态给**完整本机身份 ID + 复制按钮 + 归属说明**（原先只给后六位，没法备份）；桌面分支补 `Toast`（复制结果原先根本不会显示）；错误文案区分「这个邮箱没账号」与其它；在线态加读取提示。
+    - 判据：`e2e/account-local.spec.ts` 1 条（显式缺席、无空壳按钮、ID 完整且与剪贴板一致、零 `/api/v1`）。
+    - V12 仍剩：壳层全站视觉统一（侧栏/顶栏/空态/错误态动效）未做。
   - **仍未做**：公开端过滤、发布快照、HTTP 世界 API（都需产品定档）；读者进度尚未接进播放器运行时。
   - **清理**：根目录 `.tmp-official-visual.mjs`（11-30 临时截图脚本）已移出仓库，备份在 `/tmp/axiforge-tmp-official-visual-20261206.mjs`。
 - **历史交接 2026-11-30 13:4x（保留作历史，不再代表当前状态）**

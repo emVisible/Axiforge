@@ -1,5 +1,6 @@
 import {
   defaultWorldLens,
+  pinsInActiveLens,
   type WorldDocumentV2,
   type WorldEntityV2,
   type WorldLensKind,
@@ -9,6 +10,9 @@ import {
   type WorldVisibility,
 } from "@axiforge/core";
 import { WORLD_MAP_SCALE_LABELS, createWorldLens } from "./worldDefaults";
+
+/** 规则本体在 core：播放器的「走到哪点亮哪」用的是同一份，不要在 UI 侧再写一份。 */
+export { pinsInActiveLens };
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -270,19 +274,7 @@ export function setLayerVisibility(
   }));
 }
 
-/** 当前透镜与可见图层下的 pin；读者态再按 pin.visibility 过滤。 */
-export function pinsInActiveLens(map: WorldMapV2): WorldPinV2[] {
-  const lens = map.lenses.find((item) => item.id === map.activeLensId) ?? map.lenses[0];
-  if (!lens) return [...map.pins];
-  const visibleLayerIds = new Set(
-    lens.layers.filter((layer) => layer.visible).map((layer) => layer.id),
-  );
-  return map.pins.filter((pin) => {
-    if (pin.lensId && pin.lensId !== lens.id) return false;
-    if (pin.layerId && !visibleLayerIds.has(pin.layerId)) return false;
-    return true;
-  });
-}
+/** 当前透镜与可见图层下的 pin；读者态再按 pin.visibility 过滤。规则本体在 core（见上方重导出）。 */
 
 /** 换透镜/图层后，选中的 pin 是否还在当前透镜的可见图层里。 */
 export function pinStaysVisible(map: WorldMapV2, pinId: string | null): boolean {

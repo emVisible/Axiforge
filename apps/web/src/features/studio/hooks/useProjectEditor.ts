@@ -65,7 +65,7 @@ import {
   bundleToResponse,
   getStorageProvider,
 } from "@/shared/storage";
-import { exportProjectFile } from "./exportProjectFile";
+import { exportProjectFile } from "../lib/exportProjectFile";
 import type { StorageProvider } from "@axiforge/editor-core";
 
 

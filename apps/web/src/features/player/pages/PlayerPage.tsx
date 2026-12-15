@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { isTauriEnvironment } from "@/shared/storage/tauriSqlBackend";
 import { loadStoryOffline } from "@/shared/storage/offlineStory";
+import { useWorldReveal } from "@/features/player/hooks/useWorldReveal";
 import { useParams, Link } from "react-router";
 import {
   Anchor,
@@ -115,13 +116,13 @@ export default function PlayerPage() {
   const [status, setStatus] = useState<"loading" | "error" | "ready">("loading");
   const [loadError, setLoadError] = useState<"private" | "generic">("generic");
   const playerToken = useMemo(() => getPlayerToken(), []);
-  // 存在可续玩存档时先展示"继续/重新开始"选择，不立即开播
   const [saveOffer, setSaveOffer] = useState<SaveSlotResponse | null>(null);
 
   const [rtState, setRtState] = useState<RuntimeState | null>(null);
   const [view, setView] = useState<StoryView | null>(null);
   const [stage, setStage] = useState<Stage>(EMPTY_STAGE);
   const [backlog, setBacklog] = useState<BacklogEntry[]>([]);
+  const worldRevealRef = useWorldReveal(projectId);
 
   const [settings, setSettings] = useState<PlayerSettings>(() =>
     projectId ? loadPlayerSettings(projectId) : loadPlayerSettings(""),
@@ -134,7 +135,7 @@ export default function PlayerPage() {
     description?: string;
   } | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const { mapPageId, syncMapDirectives, openMap } = usePlayerMap(setOverlay);
+  const { mapPageId, syncMapDirectives, openMap } = usePlayerMap(setOverlay, (d) => worldRevealRef.current?.handle(d));
   const [galleryTab, setGalleryTab] = useState<"cg" | "music">("cg");
   const [saveSlots, setSaveSlots] = useState<SaveSlotResponse[]>([]);
   /**
@@ -277,9 +278,10 @@ export default function PlayerPage() {
       trackUnlocks(next);
       syncStageAudio(next);
       playOneShotsFromDirectives(v, p.items);
+      syncMapDirectives(v.directives);
       setView(v);
     },
-    [syncStageAudio, playOneShotsFromDirectives, trackUnlocks],
+    [syncStageAudio, playOneShotsFromDirectives, trackUnlocks, syncMapDirectives],
   );
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -329,10 +331,11 @@ export default function PlayerPage() {
     setRtState(state);
     setStage(next);
     syncStageAudio(next);
+    syncMapDirectives(v.directives);
     setView(v);
     setBacklog([]);
     setSaveOffer(null);
-  }, [pkg, saveOffer, syncStageAudio, fetchCodex]);
+  }, [pkg, saveOffer, syncStageAudio, fetchCodex, syncMapDirectives]);
 
   const restartFresh = useCallback(async () => {
     if (!pkg) return;
@@ -342,7 +345,6 @@ export default function PlayerPage() {
     if (projectId) void clearSaveSlot(projectId, playerToken).then(reportSyncFailure);
   }, [pkg, beginStory, projectId, playerToken, fetchCodex, reportSyncFailure]);
 
-  // Codex 独立同步（跨作品记忆不落存档槽）
   useEffect(() => {
     if (!projectId || !rtState?.codex || saveOffer) return;
     const json = JSON.stringify(rtState.codex);
@@ -483,7 +485,6 @@ export default function PlayerPage() {
     }
   }, [skipMode, overlay, showStatePanel, view, textComplete, isTyping, doProceed, rtState?.status]);
 
-  // ---------- 全屏 ----------
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().then(() => setIsFullscreen(true));
@@ -610,7 +611,7 @@ export default function PlayerPage() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.key === "m" || e.key === "M") && pkg?.world) {
+      if ((e.key === "m" || e.key === "M") && pkg) {
         e.preventDefault();
         if (overlay === "map") setOverlay(null);
         else openMap();
@@ -1147,6 +1148,7 @@ export default function PlayerPage() {
         pkg={pkg}
         rtState={rtState}
         focusPageId={mapPageId}
+        projectId={projectId}
         onClose={() => setOverlay(null)}
       />
 

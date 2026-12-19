@@ -1,17 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   exportWorldArtifact,
-  importWorldArtifact,
+  importWorldArchive,
+  packAxworld,
   saveMigratedProjectWorld,
+  worldAssetRefs,
   type WorldBinding,
   type WorldLibrary,
+  type WorldStrippedSummary,
   type WorldSummary,
 } from "@axiforge/editor-core";
-import {
-  serializeWorldArtifact,
-  type WorldDocumentV2,
-  type WorldReaderState,
-} from "@axiforge/core";
+import type { WorldDocumentV2, WorldReaderState } from "@axiforge/core";
 import { getStorageProvider } from "@/shared/storage";
 import { forkWorldDocument, newWorldDocument } from "@/features/studio/worldLibrary/worldDefaults";
 
@@ -192,9 +191,16 @@ export const useMigrateProjectWorld = () => {
 export const useImportWorldPackage = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ text, overwrite }: { text: string; overwrite?: boolean }) => {
+    mutationFn: async ({ bytes, overwrite }: { bytes: Uint8Array; overwrite?: boolean }) => {
+      const provider = await getStorageProvider();
       const library = await requireWorldLibrary();
-      return unwrap(await importWorldArtifact(library, text, { overwrite }), "世界包导入失败");
+      return unwrap(
+        await importWorldArchive(library, bytes, {
+          overwrite,
+          saveAsset: (input) => provider.saveAsset(input),
+        }),
+        "世界包导入失败",
+      );
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: WORLD_KEYS.all }),
   });
@@ -241,12 +247,42 @@ export const useClearWorldReaderState = () => {
   });
 };
 
-export async function exportWorldPackage(worldId: string): Promise<{ text: string; filename: string }> {
+export interface WorldPackageFile {
+  readonly bytes: Uint8Array;
+  readonly filename: string;
+  /** 公开版导出时被剥掉的内容；完整导出不带这一格 */
+  readonly stripped?: WorldStrippedSummary;
+  /** 世界引用了、但读取失败没装进包的本地素材数（导出后要如实告诉作者） */
+  readonly missingAssets: number;
+}
+
+/**
+ * 导出 `.axworld`（zip：世界文档 + 世界引用的本地素材字节）。
+ * `publicOnly` 走公开视图（剥掉秘密/作者视角的 pin、路线与实体，access 记为 public）；
+ * 素材只收集**剥离之后**世界还引用的那些。
+ */
+export async function exportWorldPackage(
+  worldId: string,
+  options: { readonly publicOnly?: boolean } = {},
+): Promise<WorldPackageFile> {
+  const provider = await getStorageProvider();
   const library = await requireWorldLibrary();
-  const artifact = unwrap(await exportWorldArtifact(library, worldId), "世界包导出失败");
+  const exported = unwrap(await exportWorldArtifact(library, worldId, options), "世界包导出失败");
+  const artifact = exported.artifact;
+
+  const assets: Record<string, Uint8Array> = {};
+  let missingAssets = 0;
+  for (const ref of worldAssetRefs(artifact.world)) {
+    const read = await provider.readAsset(ref);
+    if (read.ok) assets[ref] = read.data;
+    else missingAssets += 1;
+  }
+  const bytes = unwrap(await packAxworld({ artifact, assets }), "世界包打包失败");
   const safeTitle = artifact.world.title.replace(/[\\/:*?"<>|]+/g, "-").trim() || "world";
   return {
-    text: serializeWorldArtifact(artifact),
-    filename: `${safeTitle}.axworld.json`,
+    bytes,
+    filename: `${safeTitle}${options.publicOnly ? "-公开版" : ""}.axworld`,
+    ...(exported.stripped ? { stripped: exported.stripped } : {}),
+    missingAssets,
   };
 }

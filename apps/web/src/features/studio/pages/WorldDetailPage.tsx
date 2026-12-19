@@ -8,7 +8,6 @@ import { getCreatorId } from "@/shared/lib/creatorId";
 import { routes } from "@/shared/lib/routes";
 import { useProjects } from "@/shared/hooks/useProjects";
 import {
-  exportWorldPackage,
   useBindProject,
   useDeleteWorld,
   useForkWorld,
@@ -19,7 +18,7 @@ import {
   useWorldBindings,
   useWorldLibraryCapability,
 } from "@/shared/hooks/useWorlds";
-import { saveWorldPackageFile } from "@/shared/storage/worldFiles";
+import { exportWorldFile } from "../lib/exportWorldFile";
 import Shell from "@/shared/components/Shell";
 import {
   BackLink,
@@ -37,17 +36,11 @@ import {
 import WorldLibraryNotice from "../components/WorldLibraryNotice";
 import WorldMapGraphView from "../worldLibrary/WorldMapGraphView";
 import { addMapToWorld } from "../worldLibrary/worldMapDraft";
-import { WORLD_ACCESS_LABELS, WORLD_CANON_LABELS } from "../worldLibrary/worldDefaults";
+import { WORLD_ACCESS_LABELS, WORLD_CANON_LABELS, newToken } from "../worldLibrary/worldDefaults";
 import { WorldMapsSection, WorldPlacesSection } from "../components/WorldSections";
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function newToken(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export default function WorldDetailPage() {
@@ -73,6 +66,7 @@ export default function WorldDetailPage() {
   const [unbindTarget, setUnbindTarget] = useState<{ id: string; title: string } | null>(null);
   const [showDelete, setShowDelete] = useState(false);
   const [opError, setOpError] = useState<string | null>(null);
+  const [opNotice, setOpNotice] = useState<string | null>(null);
 
   const world = worldQuery.data;
   const official = Boolean(world && isOfficialWorldId(world.id));
@@ -151,12 +145,12 @@ export default function WorldDetailPage() {
     }
   };
 
-  const exportPackage = async () => {
+  const exportPackage = async (publicOnly = false) => {
     if (!world) return;
     setOpError(null);
+    setOpNotice(null);
     try {
-      const file = await exportWorldPackage(world.id);
-      if (await saveWorldPackageFile(file.filename, file.text)) return;
+      setOpNotice((await exportWorldFile(world.id, publicOnly)).notice);
     } catch (error) {
       setOpError(messageOf(error));
     }
@@ -220,6 +214,7 @@ export default function WorldDetailPage() {
           {opError}
         </p>
       )}
+      {opNotice && <p role="status" className="mt-4 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink-muted">{opNotice}</p>}
       <div className="mt-5">
         <DetailPanel
           title={world.title}
@@ -238,9 +233,11 @@ export default function WorldDetailPage() {
           }
           actions={
             <>
-              <Button variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={exportPackage}>
+              <Button as="link" to={routes.publicWorld(world.id)} variant="secondary" size="sm">公开页</Button>
+              <Button variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={() => void exportPackage()}>
                 导出世界包
               </Button>
+              <Button variant="secondary" size="sm" onClick={() => void exportPackage(true)}>导出公开版</Button>
               {official ? (
                 <Button
                   variant="secondary"

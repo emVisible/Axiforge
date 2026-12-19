@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createWorldArtifact,
+  defaultWorldLens,
   emptyWorldV2,
   normalizeWorldV2,
   serializeWorldArtifact,
@@ -16,7 +17,8 @@ import {
   type WorldLibrary,
   type WorldSummary,
 } from "./storage/worldLibrary";
-import { exportWorldArtifact, importWorldArtifact } from "./worldTransfer";
+import { packAxworld } from "./worldArchive";
+import { exportWorldArtifact, importWorldArchive, importWorldArtifact } from "./worldTransfer";
 
 function sample(title = "交汇港"): WorldDocumentV2 {
   return {
@@ -110,7 +112,7 @@ describe("世界包导出/导入", () => {
 
     const target = new MemoryStorageProvider().worldLibrary;
     if (!target) throw new Error("Memory 应提供世界库");
-    const imported = await importWorldArtifact(target, serializeWorldArtifact(exported.data));
+    const imported = await importWorldArtifact(target, serializeWorldArtifact(exported.data.artifact));
     expect(imported.ok).toBe(true);
     if (imported.ok) expect(imported.data.warnings).toEqual([]);
 
@@ -212,5 +214,147 @@ describe("世界包导出/导入", () => {
     if (!removeFail.ok && removeFail.error.code === "io") {
       expect(removeFail.error.detail).toContain("回滚失败");
     }
+  });
+});
+
+describe("公开导出（V23 地基）", () => {
+  function withSecrets(): WorldDocumentV2 {
+    const lens = { id: "lens:physical", name: "地理", kind: "physical" as const, layers: [{ id: "layer:base", name: "底图", visible: true, image: null, opacity: 1 }], legend: null };
+    return {
+      ...sample("雾港"),
+      entities: [
+        { id: "ent:a", kind: "place", name: "灯塔", summary: "" },
+        { id: "ent:secret", kind: "region", name: "暗区", summary: "" },
+      ],
+      maps: [{
+        id: "map:world", title: "总图", scale: "world", parentMapId: null, variantOf: null,
+        image: null, source: "blank", defaultZoom: 1, lenses: [lens], activeLensId: lens.id,
+        pins: [
+          { id: "pin:a", entityId: "ent:a", x: 0.2, y: 0.2, visibility: "reader" },
+          { id: "pin:s", entityId: "ent:secret", x: 0.5, y: 0.5, visibility: "secret" },
+        ],
+        routes: [],
+      }],
+    };
+  }
+
+  it("publicOnly：秘密 pin 与只挂它的实体不进包，access 记为 public；完整导出不受影响", async () => {
+    const library = new FakeWorldLibrary(withSecrets());
+    const publicExport = await exportWorldArtifact(library, "world:transfer", { publicOnly: true });
+    if (!publicExport.ok) throw new Error("公开导出失败");
+    expect(publicExport.data.artifact.world.access).toBe("public");
+    expect(publicExport.data.artifact.world.maps[0]!.pins.map((p) => p.id)).toEqual(["pin:a"]);
+    expect(publicExport.data.artifact.world.entities.map((e) => e.id)).toEqual(["ent:a"]);
+    expect(publicExport.data.stripped).toEqual({ pins: 1, routes: 0, entities: 1 });
+
+    const full = await exportWorldArtifact(library, "world:transfer");
+    if (!full.ok) throw new Error("完整导出失败");
+    expect(full.data.artifact.world.access).toBe("private");
+    expect(full.data.artifact.world.maps[0]!.pins).toHaveLength(2);
+    expect(full.data.artifact.world.entities).toHaveLength(2);
+    expect(full.data.stripped).toBeUndefined();
+  });
+});
+
+describe("导入 .axworld（素材随包）", () => {
+  function worldWithImage(): WorldDocumentV2 {
+    const lens = defaultWorldLens();
+    return {
+      ...sample("带图世界"),
+      maps: [
+        {
+          id: "map:world",
+          title: "总图",
+          scale: "world",
+          parentMapId: null,
+          variantOf: null,
+          image: "assets/pic.png",
+          source: "upload",
+          defaultZoom: 1,
+          lenses: [lens],
+          activeLensId: lens.id,
+          pins: [],
+          routes: [],
+        },
+      ],
+    };
+  }
+
+  it("包内素材先落库再改写引用；读回的图字节与包内一致", async () => {
+    const provider = new MemoryStorageProvider();
+    const library = provider.worldLibrary;
+    if (!library) throw new Error("Memory 应提供世界库");
+    const bytes = new Uint8Array([1, 2, 3, 4, 5]);
+    const packed = packAxworld({
+      artifact: createWorldArtifact(worldWithImage()),
+      assets: { "assets/pic.png": bytes },
+    });
+    if (!packed.ok) throw new Error("打包失败");
+
+    const imported = await importWorldArchive(library, packed.data, {
+      saveAsset: (input) => provider.saveAsset(input),
+    });
+    if (!imported.ok) throw new Error(`导入失败：${imported.error.code}`);
+    expect(imported.data.restoredAssets).toBe(1);
+    expect(imported.data.missingAssets).toBe(0);
+
+    const loaded = await library.load("world:transfer");
+    if (!loaded.ok) throw new Error("世界没读回来");
+    const imageRef = loaded.data.maps[0]!.image!;
+    expect(imageRef).toMatch(/^assets\/.+\.png$/);
+    const raw = await provider.readAsset(imageRef);
+    expect(raw.ok && [...raw.data]).toEqual([...bytes]);
+  });
+
+  it("旧 JSON 文本可走 importWorldArchive：没有素材，缺图计数如实给出", async () => {
+    const provider = new MemoryStorageProvider();
+    const library = provider.worldLibrary;
+    if (!library) throw new Error("Memory 应提供世界库");
+    const text = serializeWorldArtifact(createWorldArtifact(worldWithImage()));
+
+    const imported = await importWorldArchive(library, text);
+    if (!imported.ok) throw new Error(`旧包导入失败：${imported.error.code}`);
+    expect(imported.data.restoredAssets).toBe(0);
+    expect(imported.data.missingAssets).toBe(1);
+    const loaded = await library.load("world:transfer");
+    expect(loaded.ok && loaded.data.maps[0]!.image).toBe("assets/pic.png");
+  });
+
+  it("带素材的包没有素材写入口时拒绝导入，世界不落库", async () => {
+    const provider = new MemoryStorageProvider();
+    const library = provider.worldLibrary;
+    if (!library) throw new Error("Memory 应提供世界库");
+    const packed = packAxworld({
+      artifact: createWorldArtifact(worldWithImage()),
+      assets: { "assets/pic.png": new Uint8Array([1]) },
+    });
+    if (!packed.ok) throw new Error("打包失败");
+
+    const imported = await importWorldArchive(library, packed.data);
+    expect(imported.ok).toBe(false);
+    if (!imported.ok) expect(imported.error.code === "io" ? imported.error.detail : "").toContain("素材");
+    const loaded = await library.load("world:transfer");
+    expect(loaded.ok).toBe(false);
+  });
+
+  it("素材落库失败时如实报错，不写世界", async () => {
+    const provider = new MemoryStorageProvider();
+    const library = provider.worldLibrary;
+    if (!library) throw new Error("Memory 应提供世界库");
+    const packed = packAxworld({
+      artifact: createWorldArtifact(worldWithImage()),
+      assets: { "assets/pic.png": new Uint8Array([1, 2]) },
+    });
+    if (!packed.ok) throw new Error("打包失败");
+
+    const imported = await importWorldArchive(library, packed.data, {
+      saveAsset: async () => err({ code: "io", detail: "磁盘满了" }),
+    });
+    expect(imported.ok).toBe(false);
+    if (!imported.ok) {
+      expect(imported.error.code).toBe("io");
+      expect(imported.error.code === "io" ? imported.error.detail : "").toContain("世界素材保存失败");
+    }
+    expect((await library.load("world:transfer")).ok).toBe(false);
   });
 });

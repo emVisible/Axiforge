@@ -18,6 +18,7 @@ const ProjectListPage = lazy(() => import("@/features/studio/pages/ProjectListPa
 const WorldListPage = lazy(() => import("@/features/studio/pages/WorldListPage"));
 const WorldDetailPage = lazy(() => import("@/features/studio/pages/WorldDetailPage"));
 const WorldMapEditorPage = lazy(() => import("@/features/studio/pages/WorldMapEditorPage"));
+const PublicWorldPage = lazy(() => import("@/features/worldPublic/pages/PublicWorldPage"));
 const ProjectCreatePage = lazy(() => import("@/features/studio/pages/ProjectCreatePage"));
 const ProjectEditorPage = lazy(() => import("@/features/studio/pages/editor/ProjectEditorPage"));
 
@@ -137,6 +138,8 @@ export default function App() {
             <Route path="/play/:projectId" element={<PlayerLayout />}>
               <Route index element={<PlayerPage />} />
             </Route>
+
+            <Route path="/worlds/:id" element={<PublicWorldPage />} />
 
             <Route element={<DiscoverLayout />}>
               <Route path="/discover" element={<DiscoverPage />} />

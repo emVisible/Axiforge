@@ -20,3 +20,5 @@ export * from "./axsp";
 export * from "./worldMigration";
 export * from "./worldMigrationStore";
 export * from "./worldTransfer";
+export * from "./worldArchive";
+export * from "./worldAssets";

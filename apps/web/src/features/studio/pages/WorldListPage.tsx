@@ -33,6 +33,15 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/**
+ * 包里没带的图要说出来：旧 `.axworld.json` 只带引用不带字节，
+ * 导入后地图底图会缺——不说出来，作者只会以为导出时图丢了。
+ */
+function reportMissingAssets(missingAssets: number) {
+  if (missingAssets <= 0) return;
+  window.alert(`世界已导入。\n有 ${missingAssets} 张图不在包里，地图底图会缺失。`);
+}
+
 export default function WorldListPage() {
   const navigate = useNavigate();
   const capability = useWorldLibraryCapability();
@@ -78,10 +87,11 @@ export default function WorldListPage() {
 
   const handleImport = async () => {
     setOpError(null);
-    const text = await openWorldPackageFile();
-    if (!text) return;
+    const bytes = await openWorldPackageFile();
+    if (!bytes) return;
     try {
-      const result = await importPackage.mutateAsync({ text });
+      const result = await importPackage.mutateAsync({ bytes });
+      reportMissingAssets(result.missingAssets);
       navigate(routes.world(result.artifact.world.id));
     } catch (error) {
       const message = messageOf(error);
@@ -91,7 +101,8 @@ export default function WorldListPage() {
       }
       if (!window.confirm("同 id 世界已存在，覆盖当前版本？")) return;
       try {
-        const result = await importPackage.mutateAsync({ text, overwrite: true });
+        const result = await importPackage.mutateAsync({ bytes, overwrite: true });
+        reportMissingAssets(result.missingAssets);
         navigate(routes.world(result.artifact.world.id));
       } catch (retryError) {
         setOpError(messageOf(retryError));

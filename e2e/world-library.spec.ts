@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { unpackWorldArchive } from "@axiforge/editor-core";
 
 const DESKTOP_MARKER_INIT = () => {
   (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
@@ -482,20 +483,21 @@ test("世界库：建世界 → 绑定项目 → 项目卡显示世界 → 改�
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "导出世界包" }).click();
   const downloaded = await downloadPromise;
+  expect(downloaded.suggestedFilename()).toMatch(/\.axworld$/);
   const filePath = await downloaded.path();
   if (!filePath) throw new Error("世界包没有落到临时文件");
-  const artifact = JSON.parse(await readFile(filePath, "utf8")) as {
-    format: string;
-    version: number;
-    world: {
-      title: string;
-      maps: Array<{ image: string | null; pins: unknown[]; routes: unknown[] }>;
-    };
-  };
+  // 导出现在是 `.axworld` zip 容器；用产品自己的解包器读回（与导入端同一份）
+  const unpacked = unpackWorldArchive(new Uint8Array(await readFile(filePath)));
+  if (!unpacked.ok) throw new Error(`世界包解不开：${'detail' in unpacked.error ? unpacked.error.detail : unpacked.error.code}`);
+  const artifact = unpacked.data.artifact;
   expect(artifact.format).toBe("axiforge-world");
   expect(artifact.version).toBe(1);
   expect(artifact.world.title).toBe("雾港");
-  expect(artifact.world.maps[0]?.image).toMatch(/^assets\/.+\.png$/);
+  const imageRef = artifact.world.maps[0]?.image;
+  expect(imageRef).toMatch(/^assets\/.+\.png$/);
+  // 底图字节必须真的在包里（只有引用，换台机器就是一张空画布）
+  expect(unpacked.data.manifest.assets).toContain(imageRef!);
+  expect(unpacked.data.assets[imageRef!]?.byteLength ?? 0).toBeGreaterThan(0);
   expect(artifact.world.maps[0]?.pins).toHaveLength(2);
   expect(artifact.world.maps[0]?.routes).toHaveLength(1);
 

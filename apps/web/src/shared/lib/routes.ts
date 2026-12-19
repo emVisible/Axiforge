@@ -15,6 +15,8 @@ export const routes = {
   project: (id: string) => `${STUDIO}/projects/${id}`,
   worlds: `${STUDIO}/worlds`,
   world: (id: string) => `${STUDIO}/worlds/${encodeURIComponent(id)}`,
+  /** 公开世界页（读者视角，不挂工作室壳层） */
+  publicWorld: (id: string) => `/worlds/${encodeURIComponent(id)}`,
   worldMap: (worldId: string, mapId: string) =>
     `${STUDIO}/worlds/${encodeURIComponent(worldId)}/maps/${encodeURIComponent(mapId)}`,
   /** @deprecated 与 project 同址，保留兼容旧链接 */

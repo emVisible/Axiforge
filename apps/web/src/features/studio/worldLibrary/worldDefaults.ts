@@ -76,11 +76,15 @@ export const WORLD_ENTITY_KIND_LABELS: Record<WorldEntityKind, string> = {
   lore: "传说",
 };
 
-function newWorldId(): string {
-  const random = typeof crypto !== "undefined" && "randomUUID" in crypto
+/** 地图/路线 id 的随机尾巴：crypto.randomUUID 可用就用，否则退回时间 + 随机。 */
+export function newToken(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  return `world:${random}`;
+}
+
+function newWorldId(): string {
+  return `world:${newToken()}`;
 }
 
 /** 新世界自带一张空白世界图；作者不需要先理解地图尺度才能开始。 */

@@ -33,15 +33,9 @@ import {
   updateMapSettings,
   updatePlaceText,
 } from "../worldLibrary/worldMapDraft";
-import { WORLD_MAP_SCALE_LABELS } from "../worldLibrary/worldDefaults";
+import { newToken, WORLD_MAP_SCALE_LABELS } from "../worldLibrary/worldDefaults";
 
 type MapTool = "select" | "place" | "connect";
-
-function newToken(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

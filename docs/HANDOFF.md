@@ -2,8 +2,8 @@
 
 > **后续执行入口：`docs/PLAN-core-experience.md`。上下文丢失后先读它，再动代码；进度以该文档第 5 节台账为准。产品方向：`docs/PLAN-product-direction.md`；关系型叙事：`docs/PLAN-relation-novel.md`；世界志地图：`docs/PLAN-world-map.md`；可嵌入分片：`docs/PLAN-embeddable-fragment.md`；边玩边改：`docs/PLAN-live-authoring.md`；AXS 日常语法：`docs/PLAN-axs-everyday.md`；创作者体验：`docs/PLAN-creator-experience.md`；视觉/音频资产专项：`docs/PLAN-visual-audio-assets.md`。**
 
-- **当前恢复点 2026-12-15 09:3x（世界地图面板闭环 + V12 账户页；优先于下方所有历史快照）**
-  - **仓库**：`main`@`e2ec87e`（已推送 `origin/main`）；V22 与本轮改动已入库；`backend/uv.lock`、`providers/__init__.py`、`Clearance/`、`content/reference/`、`vibe_images/` 仍未纳入提交。
+- **当前恢复点 2026-12-19 15:0x（V23：公开世界页 + `.axworld` 素材随包；优先于下方所有历史快照）**
+  - **仓库**：`main`@`836da61`（已推送 `origin/main`）；本轮（V23 地基 + review 收口）未提交；`backend/uv.lock`、`providers/__init__.py`、`Clearance/`、`content/reference/`、`vibe_images/` 仍未纳入提交。
   - **做掉**：`.axsp` 容器新增可选 `world.json`（ADR-032 §2 第 4 条）。导出取项目绑定世界的**导出时刻**快照；**底图/图层图/pin 图标的字节也一起进包**（工程侧 `collectAssetRefs` 看不到它们，只装 JSON 会得到一张空画布）；导入时同 id 且内容不同存「（导入副本）」并绑定到新工程，官方 id 降级为个人副本；读者发现状态不进包；包内世界损坏判 `corrupted`，不静默当没有。世界导入失败不阻断工程导入，但页面会说出来。
   - **界面路径已验**：`e2e/world-snapshot.spec.ts` 走真按钮（新建世界 → 放点连线 → 绑定 → 编辑器「导出」→ 下载 → 用产品解包器读回），钉住 world.json、manifest.world 与底图字节；去掉 extraAssets 时该条红在 `Received array: []`。
   - **2026-12-12 续做（读者进度接播放器）**：绑定了 V2 世界的工程里，`@map goto/unlock <目标>` 不再无效。目标按 pin id / pin 标签 / 实体 id / 实体名字命中（不要求写地图 id），点亮目标与读者视野内的相邻地点，写入世界读层（不进世界文档、不进存档）。规则下沉到 `packages/core/src/worldReaderReveal.ts`（读者预览与播放器共用一份），`features/studio/worldLibrary/worldReaderDiscovery.ts` 与 `worldMapDraft.ts` 改为重导出。判据：core `worldReaderReveal.test.ts` 5 条、web `player/lib/worldReveal.test.ts` 4 条；把 `revealByTarget` 的调用换成空实现时后者红 2 条。
@@ -17,14 +17,35 @@
     - 判据：E2E 1 条（开场空态 / 推进点亮 / 地点卡）；通知订阅另有单测 1 条。
   - **2026-12-14 22:1x（M 键收口）**：`M` 的判据从 `pkg?.world` 改为 `pkg`——V2 工程的 `pkg.world` 恒为 null，原先按 M 毫无反应；开哪张面板由 `PlayerMapLayer` 判定，完全没有世界的工程仍由旧覆盖层给「这部作品还没有世界志」。判据：`player-world-map.spec.ts` 末尾加「Esc 关图 → M 再开 → 灯塔仍在」；把判据改回 `pkg?.world` 时该条红在「走过的地方会点亮」不可见。
   - **G1**：导出/导入动作外提到 `features/studio/hooks/exportProjectFile.ts` / `lib/importAxspFile.ts`；`useProjectEditor` 1070→1059（基线 1060）、`ProjectListPage` 406→384。
-  - **读数**（2026-12-15 复量）：`pnpm gates` 0；core 208、axs 182、editor-core 246、web **487 + 4 skipped**、admin 39；`pnpm e2e:desktop` **107 passed + 1 skipped**；`pnpm build` 成功。
+  - **2026-12-19 续做（V23 地基：公开视图 + 公开导出）**：
+    - `toPublicWorld`（`packages/core/src/worldV2Public.ts`）：只留 reader 的 pin / route，删掉只挂在秘密 pin 上的实体并清 `refs.regions`，`access` 记 `public`。`exportWorldArtifact(..., { publicOnly: true })` 走它；世界主页新增「导出公开版」按钮，完整导出不受影响。
+    - 判据：`worldV2Public.test.ts` 3 条（剥秘密 / 公开视图仍过校验 / 干净世界只改 access）、`worldTransfer.test.ts` 公开导出 1 条、E2E `world-public-export.spec.ts` 1 条（公开版 1 个 pin、完整版 2 个）；把 pin 过滤删掉时 core 那条红。
+    - `WorldDetailPage` 401→400（公开版按钮压成单行）。
+  - **2026-12-19 15:0x（review 收口：公开版反馈 + 导入闭环 + 摘除 M2/Arborist 接缝）**：
+    - 公开版导出不再把剥离计数丢掉：`exportWorldArtifact` 返回 `{ artifact, stripped }`（pins/routes/entities），`exportWorldPackage` 带回 `stripped`；导出动作外提 `features/studio/lib/exportWorldFile.ts`（`WorldDetailPage` 保持 400 行内），导出成功后页面用 `role=status` 写「公开版已导出：已隐藏 N 个非公开地点、M 条路线、K 个实体」。
+    - E2E `world-public-export.spec.ts` 扩成闭环：导出公开版 → 另一个 browser context 用「导入世界包」导入 → 落地世界带 `公开` 徽标、`1 个 pin`、灯塔在、暗巷不在；并断言作者提示。整条 4.5s 绿。
+    - **Arborist/M2 接缝摘除**：查证 Hertz `74fa1ab`（0.43.0 / D-238，2026-12-19 12:16）撤除整条平台化（删 `arborist/sdk`、Hub、`[hertz]` 校验；「Arborist 新版不认 `[hertz]` 段；能力 hub 归 Arborist MCP」）。上一轮中间态的本地垫片不再保留：删除 `apps/web/src/shared/platform/`（`arboristBridge.ts` + 10 条判据 + `arboristSdk.ts`），`app.toml` 去掉 `[hertz]` 段，`scripts/dead-surface-baseline.json` 11→**10**；web 单测 487→**477**（-10）。
+    - 文档：HANDOFF 删掉过期句（「公开端过滤/读者进度尚未接」均已做）；`REFACTOR.md` §十六.5 记下摘除结论；README 门禁表读数同步；`useWorlds.ts` 补文件尾换行。
+  - **2026-12-19 14:5x（V23 公开世界页）**：
+    - 新路由 `/worlds/:id`（不挂工作室侧栏/顶栏）：`apps/web/src/features/worldPublic/` 的 `PublicWorldPage` + `PublicWorldMap` + `PublicWorldDirectory` + `lib/publicWorldModel.ts`。只渲染 `toPublicWorld` 之后的公开视图；`private` 世界整页只显示「这个世界还没有公开」+ 作者回主页入口，`unlisted` / `public` 可看。头部标题 / 一句话 / 正典徽标 + `PageMeta`（标题/描述/og），「分享」复制当前地址（含 `?map=`）。
+    - 地图：复用 `WorldMapCanvas` 读者视图 + `WorldMapLensBar` + `WorldMapReaderPlaceCard`；默认全部公开地点可见，「从起点探索」走读层迷雾 + 揭示（`useWorldReaderState` 按地图分桶持久化，不写世界文档）；切换地图写进 `?map=`，子地图从地点卡进入；多地图提供切换按钮。
+    - 词条目录按固定类型顺序分组（空组不出现）；故事目录来自 `world.stories`（迁移与 `.axworld` 包会带），每条有「开始阅读」入口。
+    - 入口：世界主页操作栏新增「公开页」；`routes.publicWorld`；顺手把 `WorldDetailPage` / `WorldMapEditorPage` 两处重复的 `newToken` 收进 `worldDefaults`（`WorldDetailPage` 仍守 400 行棘轮）。
+    - 判据：单测 `publicWorldModel.test.ts` 4 条（访问门禁 / 剥秘密与计数 / 选图回退 / 词条分组）；E2E `public-world-page.spec.ts` 2 条（导入含秘密 pin 与故事的世界→公开页只见公开内容、探索揭示 2 处、切换地图 `?map=`、分享复制当前 URL、无工作室侧栏、零 `/api/v1`；私有世界整页不展示内容并有「打开世界主页」）。牙：把 `toPublicWorld` 换掉 → 红在「暗巷」可见；把访问门禁放开 → 红在「这个世界还没有公开」不可见。
+    - 限度：公开页目前读的是**本地世界库**（桌面 / E2E memory 宿主），尚未接托管公开 URL 与 HTTP 世界 API；词条只显示 summary，不渲染 body/Markdown；故事「开始阅读」指向本机 `/play/:projectId`，本机没有这个故事时由试玩页报加载失败。
+  - **2026-12-19 14:5x（`.axworld` 独立世界包：素材字节随包）**：
+    - `editor-core` 新增 `worldAssets.ts`（`worldAssetRefs` / `remapWorldAssetRefs`，覆盖底图 / 图层图 / pin 图标 / 实体图标）与 `worldArchive.ts`（zip：`manifest.json` + `world.json` + `assets/<ref>`，`packAxworld` / `unpackWorldArchive`，非 zip 走旧 `.axworld.json` 信封）；`worldTransfer.ts` 新增 `importWorldArchive`：素材先 `saveAsset` 落库、引用按新 ref 改写，再走原 `importWorldArtifact`（冲突 / 覆盖回滚 / 读回校验全复用），返回 `restoredAssets` / `missingAssets`。
+    - 导出：世界主页「导出世界包 / 导出公开版」现在落 `.axworld`（zip，公开版只带剥离后世界还引用的素材）；读取失败的图计入 `missingAssets`，页面提示「有 N 张图未随包」。导入：`openWorldPackageFile` 改读字节，`WorldListPage` / `useImportWorldPackage` 走 `importWorldArchive`，旧 `.axworld.json` 仍可导入。`exportProjectFile` 复用共享的 `worldAssetRefs`（原本地副本删除）。
+    - 判据：`worldAssets.test.ts` 3 条、`worldArchive.test.ts` 6 条（往返 / 旧 JSON / 缺 manifest / 坏版本 / 缺素材 / 非法路径 / world.json 损坏 / 缺 world.id）、`worldTransfer.test.ts` 新增 4 条（素材落库并改写引用后字节一致 / 旧 JSON 缺图计数 / 无素材写入口拒绝 / saveAsset 失败不写世界）；E2E `world-library.spec.ts` 导出的 `.axworld` 用产品解包器读回并断言 `manifest.assets` 含底图 ref 且字节 > 0；`world-public-export.spec.ts` 改读 zip，并新增「旧 JSON 包导入缺图要弹提示」一条（去掉提示时红在 `Received string: ""`）。牙：导出不收素材 → 红在 `Expected value: "assets/…png" / Received array: []`；导入不改写引用 → 红在图片字节读不回。
+    - 限度：`.axworld` 条目名即 ref，未做签名/加密；旧 `.axworld.json` 缺图会在导入后弹一句提示（`missingAssets` 计数），导入本身仍成功。
+  - **读数**（2026-12-19 复量）：`pnpm gates` 0；core 211、axs 182、editor-core **260**、web 481 + 4 skipped、admin 39（合计 **1173 passed + 4 skipped**）；`pnpm e2e:desktop` **111 passed + 1 skipped**；`pnpm build` 成功。
   - **门禁观测（2026-12-15）**：`pnpm gates` 曾因 `safe-delete` 拒批删 `packages/core/coverage/.tmp`（一次 50 个）而红在 `test:coverage`；把 `packages/*/coverage` 移走后即过。属于环境批量删除确认，不是覆盖率阈值、也不是代码回归。
   - **2026-12-15（review 收口 + V12 账户页）**：
     - review 两条修掉：`exportProjectFile.ts` 从 `studio/hooks/` 移到 `studio/lib/`（它不是 hook）；`worldAssetRefs` 补 `entity.icon`。
     - V12 账户页：会话异步回来后回填昵称/邮箱输入框（原先首帧空串，看着像没绑邮箱）；桌面态给**完整本机身份 ID + 复制按钮 + 归属说明**（原先只给后六位，没法备份）；桌面分支补 `Toast`（复制结果原先根本不会显示）；错误文案区分「这个邮箱没账号」与其它；在线态加读取提示。
     - 判据：`e2e/account-local.spec.ts` 1 条（显式缺席、无空壳按钮、ID 完整且与剪贴板一致、零 `/api/v1`）。
     - V12 仍剩：壳层全站视觉统一（侧栏/顶栏/空态/错误态动效）未做。
-  - **仍未做**：公开端过滤、发布快照、HTTP 世界 API（都需产品定档）；读者进度尚未接进播放器运行时。
+  - **仍未做**：V23 的托管公开世界页（匿名访问/链接分享需 HTTP 世界 API）、地图分享/嵌入、世界卡、发布快照（需产品定档）；V12 的壳层全站视觉统一。
   - **清理**：根目录 `.tmp-official-visual.mjs`（11-30 临时截图脚本）已移出仓库，备份在 `/tmp/axiforge-tmp-official-visual-20261206.mjs`。
 - **历史交接 2026-11-30 13:4x（保留作历史，不再代表当前状态）**
   - **仓库**：`main`@`05eb721`；V4/V6/V11/V13/V14、V15–V17、声音资源库、V19 分片与 V20 稿本的改动均尚未提交；禁区文件与 `Clearance/` 保持未动。

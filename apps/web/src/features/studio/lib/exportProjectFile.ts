@@ -1,6 +1,4 @@
-import type { StorageProvider } from "@axiforge/editor-core";
-import { classifyAssetRef } from "@axiforge/editor-core";
-import type { WorldDocumentV2 } from "@axiforge/core";
+import { worldAssetRefs, type StorageProvider } from "@axiforge/editor-core";
 import {
   exportProjectAsAxsp,
   loadBoundWorldSnapshot,
@@ -8,28 +6,10 @@ import {
 } from "@/shared/storage";
 
 /**
- * 世界快照里自己引用的素材：地图底图、透镜图层图、pin 图标。
- * 工程侧的 `collectAssetRefs` 看不到它们——只装 JSON 不装图，导入到另一台机器就是一张空画布。
- */
-function worldAssetRefs(world: WorldDocumentV2): string[] {
-  const refs = new Set<string>();
-  const add = (value: string | null | undefined) => {
-    if (value && classifyAssetRef(value) === "local") refs.add(value);
-  };
-  for (const map of world.maps) {
-    add(map.image);
-    for (const lens of map.lenses) {
-      for (const layer of lens.layers) add(layer.image);
-    }
-    for (const pin of map.pins) add(pin.icon ?? null);
-  }
-  for (const entity of world.entities) add(entity.icon ?? null);
-  return [...refs];
-}
-
-/**
  * 导出 `.axsp`：工程 + 表演员表 + 素材 + **绑定世界的快照**（ADR-032 §2 第 4 条）。
  *
+ * 世界快照里的素材（地图底图、透镜图层图、pin/实体图标）由共享的 `worldAssetRefs`
+ * 收集——工程侧的 `collectAssetRefs` 看不到它们，只装 JSON 不装图，导入到另一台机器就是空画布。
  * 世界读失败不阻断导出——工程本体仍然可交付——但要把「世界没带上」写进同一条提示，
  * 否则作者会以为地图跟着走了。外提的理由与 `saveNarrative` 同：这是保存域里
  * 唯一不依赖 React 状态的一段，留在 hook 里会顶穿 G1 行数棘轮。

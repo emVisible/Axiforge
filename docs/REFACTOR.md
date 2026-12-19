@@ -4062,12 +4062,19 @@ Release 产物 `open` 后窗口正常渲染（剧本列表 + 三部示范作 + �
 **这五项都需要产品定档，不是可以顺手做的清理**；在定档之前，真实使用不受影响，
 因为桌面创作路径不依赖后端。
 
-### 5. 一条新增的已知边界（M2 接缝）
+### 5. 一条已知边界（M2 接缝，2026-12-19 已摘除）
 
-`apps/web/src/shared/platform/arboristSdk.ts` 用相对路径消费相邻仓库的 SDK 源码
+`apps/web/src/shared/platform/arboristSdk.ts` 曾用相对路径消费相邻仓库的 SDK 源码
 （`Hertz/arborist/sdk/src/index`，理由见 Hertz 的 D-237）。**没有 `Hertz/` 的机器上
-`pnpm typecheck` 会断在这一份**，且 `check:tracked` 的编译面看不见它（它不是被跟踪模块的 import 落点）。
-换正经包依赖要等 registry 或 `link:`，属跨仓决策，本轮不动。
+`pnpm typecheck` 会断在这一份**，且 `check:tracked` 的编译面看不见它。
+
+> **2026-12-19 结论**：上游已自行撤除，这条接缝不再恢复。
+> Hertz 当天 12:16 的 `74fa1ab`（0.43.0 / D-238）撤除整条平台化——删除 `arborist/sdk`、
+> Hub、`[hertz]` 校验，提交说明写明「Arborist 新版不认 `[hertz]` 段；能力 hub 归 Arborist MCP」。
+> 因此没有保留中间态的本地垫片：`apps/web/src/shared/platform/` 整个删除
+> （`arboristBridge.ts` 与它的 10 条判据、`arboristSdk.ts`），`app.toml` 只留 Arborist
+> 注册清单头段，`scripts/dead-surface-baseline.json` 去掉 `arboristSdk.ts`（11→10）。
+> 将来若 Arborist MCP 给出新的应用接入契约，按新契约重做，不复活旧接缝。
 
 ### 6. 真实使用首批缺陷（2026-11-22 11:0x，用户实测报告）
 

@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, Eye, MapPin, Settings } from "lucide-react";
 
-import type { WorldDocumentV2, WorldMapScale, WorldVisibility } from "@axiforge/core";
+import type {
+  WorldDocumentV2,
+  WorldMapScale,
+  WorldVisibility,
+} from "@axiforge/core";
 import { isOfficialWorldId } from "@axiforge/editor-core";
 import { routes } from "@/shared/lib/routes";
 import { useForkWorld, useUpdateWorld, useWorld, useWorldLibraryCapability } from "@/shared/hooks/useWorlds";
@@ -21,6 +25,9 @@ import WorldMapReaderPreview from "../worldLibrary/WorldMapReaderPreview";
 import WorldMapSettingsDialog from "../worldLibrary/WorldMapSettingsDialog";
 import WorldMapToolRail from "../worldLibrary/WorldMapToolRail";
 import WorldPlaceInspector from "../worldLibrary/WorldPlaceInspector";
+import WorldSearch from "../worldLibrary/WorldSearch";
+import MapPinFilter, { pinFilterFor, type PinVisibilityFilter } from "../worldLibrary/MapPinFilter";
+import { usePinFocus } from "../worldLibrary/usePinFocus";
 import {
   addPlaceToMap,
   addRoute,
@@ -54,6 +61,8 @@ export default function WorldMapEditorPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [readerPreview, setReaderPreview] = useState(false);
+  const [pinFilter, setPinFilter] = useState<PinVisibilityFilter>("all");
+  const [searchParams] = useSearchParams();
 
   useEffect(() => {
     if (worldQuery.data && draft?.id !== worldQuery.data.id) {
@@ -151,6 +160,11 @@ export default function WorldMapEditorPage() {
     setDraft(updatePlaceText(draft, selectedEntity.id, { summary }));
   };
 
+  const changeBody = (body: string) => {
+    if (!draft || !selectedEntity) return;
+    setDraft(updatePlaceText(draft, selectedEntity.id, { body }));
+  };
+
   const changeVisibility = (visibility: WorldVisibility) => {
     if (!draft || !selectedPin) return;
     setDraft(setPinVisibility(draft, mapId, selectedPin.id, visibility));
@@ -184,6 +198,9 @@ export default function WorldMapEditorPage() {
     setDraft(deletePlace(draft, selectedEntity.id));
     setSelectedPinId(null);
   };
+
+  // 定位（搜索命中 / ?pin= 分享链接）与可见性过滤都只影响画布，不改世界文档
+  const { focusPinId, pick } = usePinFocus({ map, mapId, worldId: id, searchParams, navigate, onSelect: setSelectedPinId });
 
   const leaveMap = () => {
     if (dirty && !window.confirm("地图还有未保存改动，仍要离开？")) return;
@@ -265,6 +282,7 @@ export default function WorldMapEditorPage() {
         }
         actions={
           <WorkspaceToolbar>
+            <WorldSearch world={draft} onPick={pick} />
             <Button size="toolbar" variant="ghost" icon={<Eye className="h-3.5 w-3.5" />} onClick={() => setReaderPreview(true)}>
               读者预览
             </Button>
@@ -331,7 +349,12 @@ export default function WorldMapEditorPage() {
             onMovePin={(pinId, x, y) => setDraft((current) =>
               current ? movePin(current, mapId, pinId, x, y) : current)}
             onClear={() => { setSelectedPinId(null); setConnectFrom(null); }}
+            focusPinId={focusPinId}
+            pinFilter={pinFilterFor(pinFilter)}
           />
+          <div className="absolute right-6 top-6 z-10">
+            <MapPinFilter value={pinFilter} onChange={setPinFilter} />
+          </div>
           <p className="pointer-events-none absolute left-6 top-6 rounded-md border border-border bg-surface/90 px-2.5 py-1.5 text-2xs text-ink-muted shadow-sm">
             {tool === "place"
               ? "点画布放地点；放完继续点可连续添加。"
@@ -347,6 +370,7 @@ export default function WorldMapEditorPage() {
             pin={selectedPin}
             onName={changeName}
             onSummary={changeSummary}
+            onBody={changeBody}
             onVisibility={changeVisibility}
             onDelete={removeSelected}
             childMapTitle={childMap?.title}

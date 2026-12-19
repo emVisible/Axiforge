@@ -56,18 +56,18 @@ pnpm gates:ci  # 同上，外加覆盖率阈值
 | 命令 | 断言什么 | 当前自报 |
 |------|----------|----------|
 | `pnpm typecheck` | tsc：五个包 + web + e2e | 通过 |
-| `pnpm test:unit` | vitest：core / axs / editor-core / web / admin | 1173 passed + 4 skipped |
+| `pnpm test:unit` | vitest：core / axs / editor-core / web / admin | 1185 passed + 4 skipped |
 | `pnpm coverage` | `core` 与 `editor-core` 行+分支 ≥90% | 过线 |
 | `pnpm lint` | oxlint + 颜色令牌 / 字号棘轮 | 硬编码色 0 |
 | `pnpm check:purity` | `core`/`axs`/`editor-core` 零 React/DOM/网络/平台依赖 | 0 违规 |
 | `pnpm check:circular` | dpdm 循环依赖 | 0 |
-| `pnpm check:size` | 文件行数棘轮（新文件 400） | 扫 516 个文件、0 越线 |
+| `pnpm check:size` | 文件行数棘轮（新文件 400） | 扫 527 个文件、0 越线 |
 | `pnpm check:labels` | 表单标签的程序关联 | 扫 289 个文件、裸标签 0 |
 | `pnpm check:dispatch` | 分派口的每个导出 async 函数都有本地分支 | 5 个分派口、30 个导出 async |
 | `pnpm check:citations` | 文档里写的 `路径:行号` 必须存在且在范围内 | 扫 80 个文档、不存在 0 |
 | `pnpm check:publish` | 发布目标残差棘轮（ADR-029） | 残差 4 条全在册 |
 | `pnpm check:seams` | 触壳模块必须有真判据 | 接缝 10、有判据 7（真断言 110） |
-| `pnpm check:dead-surface` | 真入口 import 闭包外的模块逐条在册 | 面 472、闭包外 10 全在册 |
+| `pnpm check:dead-surface` | 真入口 import 闭包外的模块逐条在册 | 面 483、闭包外 10 全在册 |
 | `pnpm check:contrast` | 双主题对比度达 AA | 32 组配对达 AA |
 | `pnpm check:ui-source` | 两个界面入口都扫 `packages/ui` 的源 | 通过 |
 

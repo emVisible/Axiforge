@@ -8,6 +8,7 @@ interface WriterStudioViewProps {
   onSave: () => void;
   saving?: boolean;
   dirty?: boolean;
+  autosave?: boolean;
   scrollToLine?: number | null;
   onBeatSelect?: (beat: { id: string; line: number; title: string }) => void;
   onOpenInFlow?: (nodeId: string) => void;

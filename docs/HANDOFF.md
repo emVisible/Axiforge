@@ -2,7 +2,7 @@
 
 > **后续执行入口：`docs/PLAN-core-experience.md`。上下文丢失后先读它，再动代码；进度以该文档第 5 节台账为准。产品方向：`docs/PLAN-product-direction.md`；关系型叙事：`docs/PLAN-relation-novel.md`；世界志地图：`docs/PLAN-world-map.md`；可嵌入分片：`docs/PLAN-embeddable-fragment.md`；边玩边改：`docs/PLAN-live-authoring.md`；AXS 日常语法：`docs/PLAN-axs-everyday.md`；创作者体验：`docs/PLAN-creator-experience.md`；视觉/音频资产专项：`docs/PLAN-visual-audio-assets.md`。**
 
-- **当前恢复点 2026-12-19 15:0x（V23：公开世界页 + `.axworld` 素材随包；优先于下方所有历史快照）**
+- **当前恢复点 2026-12-19 16:0x（工作室设置 + 剧本自动保存；V23 公开世界页 / `.axworld` / 世界内搜索；优先于下方所有历史快照）**
   - **仓库**：`main`@`b191957`（已推送 `origin/main`）；本轮（V23 地基 + review 收口 + 公开世界页 + `.axworld` 素材随包）已入库；`backend/uv.lock`、`providers/__init__.py`、`Clearance/`、`content/reference/`、`vibe_images/` 仍未纳入提交。
   - **做掉**：`.axsp` 容器新增可选 `world.json`（ADR-032 §2 第 4 条）。导出取项目绑定世界的**导出时刻**快照；**底图/图层图/pin 图标的字节也一起进包**（工程侧 `collectAssetRefs` 看不到它们，只装 JSON 会得到一张空画布）；导入时同 id 且内容不同存「（导入副本）」并绑定到新工程，官方 id 降级为个人副本；读者发现状态不进包；包内世界损坏判 `corrupted`，不静默当没有。世界导入失败不阻断工程导入，但页面会说出来。
   - **界面路径已验**：`e2e/world-snapshot.spec.ts` 走真按钮（新建世界 → 放点连线 → 绑定 → 编辑器「导出」→ 下载 → 用产品解包器读回），钉住 world.json、manifest.world 与底图字节；去掉 extraAssets 时该条红在 `Received array: []`。
@@ -38,7 +38,29 @@
     - 导出：世界主页「导出世界包 / 导出公开版」现在落 `.axworld`（zip，公开版只带剥离后世界还引用的素材）；读取失败的图计入 `missingAssets`，页面提示「有 N 张图未随包」。导入：`openWorldPackageFile` 改读字节，`WorldListPage` / `useImportWorldPackage` 走 `importWorldArchive`，旧 `.axworld.json` 仍可导入。`exportProjectFile` 复用共享的 `worldAssetRefs`（原本地副本删除）。
     - 判据：`worldAssets.test.ts` 3 条、`worldArchive.test.ts` 6 条（往返 / 旧 JSON / 缺 manifest / 坏版本 / 缺素材 / 非法路径 / world.json 损坏 / 缺 world.id）、`worldTransfer.test.ts` 新增 4 条（素材落库并改写引用后字节一致 / 旧 JSON 缺图计数 / 无素材写入口拒绝 / saveAsset 失败不写世界）；E2E `world-library.spec.ts` 导出的 `.axworld` 用产品解包器读回并断言 `manifest.assets` 含底图 ref 且字节 > 0；`world-public-export.spec.ts` 改读 zip，并新增「旧 JSON 包导入缺图要弹提示」一条（去掉提示时红在 `Received string: ""`）。牙：导出不收素材 → 红在 `Expected value: "assets/…png" / Received array: []`；导入不改写引用 → 红在图片字节读不回。
     - 限度：`.axworld` 条目名即 ref，未做签名/加密；旧 `.axworld.json` 缺图会在导入后弹一句提示（`missingAssets` 计数），导入本身仍成功。
-  - **读数**（2026-12-19 复量）：`pnpm gates` 0；core 211、axs 182、editor-core **260**、web 481 + 4 skipped、admin 39（合计 **1173 passed + 4 skipped**）；`pnpm e2e:desktop` **111 passed + 1 skipped**；`pnpm build` 成功。
+  - **2026-12-19 15:3x（世界内搜索 ⌘K + 词条正文）**：
+    - `packages/core/src/worldSearch.ts`：`searchWorld(world, query, { kinds, limit })` 检索地点 / 词条 / 地图 / 透镜，命中按「精确名 → 前缀 → 包含 → 摘要/正文/标签」排序；地点命中带 `mapId` / `pinId`，显示名取实体名（作者写的是实体名，pin 只是投影）。判据：core `worldSearch.test.ts` 4 条。
+    - 地图编辑页：`⌘K`（Windows 为 Ctrl+K）打开搜索对话框，命中地点在当前图直接选中、在别的图带 `?pin=` 跳过去并选中（链接可分享）；工具栏另有「搜索」按钮。对话框用 portal 挂到 body——挂在工作台里会被画布浮层吃掉点击（这条是先红后修的）。
+    - 词条正文：地点检查器新增「正文」输入（`updatePlaceText` 的 patch 加 `body`），公开世界页的词条卡可展开「正文」。此前 `entity.body` 根本没有写入入口，读者只能看到一句摘要。
+    - 公开世界页词条目录新增搜索框（与作者端同一份检索规则：名字 / 摘要 / 正文 / 标签都能搜）。
+    - 判据：E2E `e2e/world-search.spec.ts` 2 条（⌘K 搜地点并选中、跨图命中带 `?pin=`；公开页按正文关键词过滤、正文可展开）。牙：检索去掉 pin 一档 → 红在找不到「地点 灯塔」。
+    - 限度：纯文本匹配，无拼音 / 别名 / 模糊；`pin 过滤`（按标签或可见性筛画布）未做；`?pin=` 只负责选中，不把视口移到该点。
+  - **2026-12-19 15:4x（pin 过滤 + 视口定位）**：
+    - 地图编辑页新增可见性过滤（全部 / 读者可见 / 秘密）：只影响画布画哪些点，**不改世界文档**；路线随两端 pin 一起消失。控件 `MapPinFilter`，过滤工厂 `pinFilterFor`。
+    - 定位闭环：`?pin=` 分享链接与搜索命中不再只「选中」，而是把地点挪到视口中心（`focusPoint` + `useFocusPin`，最小缩放 1.5×）。千点地图上「选中但看不见」等于没选。
+    - 画布瘦身：定位 effect 与空态文案外提（`useFocusPin.ts` / `MapEmptyHint.tsx`），`WorldMapCanvas` 仍在 400 行棘轮内。
+    - 判据：视口 `focusPoint` 单测 2 条（居中准确、贴边不越界）；E2E `world-search.spec.ts` 扩到 3 条（⌘K 命中后视口真的动到 150%、可见性过滤双向可筛）。牙：定位关掉 → 红在「150%」不可见；过滤不生效 → 红在「地点 灯塔」仍有 1 个。
+    - 限度：过滤只按可见性，不按标签 / 实体类型；定位固定最小 1.5×，不按地点重要度挑缩放；`?pin=` 链接不带地图 id 时仍按当前图解释。
+  - **2026-12-19 16:0x（工作室设置 + 剧本自动保存）**：
+    - **设置面板**（侧栏左下角「设置」→ `StudioSettingsDialog`）：自动保存开关、自动保存间隔（2/5/15/30 秒）、进工程默认视图（剪辑 / 剧本）。偏好存本机 `localStorage`（`apps/web/src/shared/lib/studioPreferences.ts`，纯数据 + 订阅，React 那半在 `useStudioPreferences`）。
+      设置入口放在侧栏左下角，是按用户的要求来的：「header 融合到左侧栏左下角」。
+    - **剧本自动保存**：停笔后自动存一次，计时**从最后一次键入算起**（`useAutosave`：`revision` 进依赖，否则会存下半截）；只在剧本视图生效，画布/结构视图仍走原来的保存按钮。⌘S 仍是随时可用的手动保存。
+    - **保存期间的并发编辑不再丢字**：`saveWriter` 现在比对「屏幕上的最新文本」与「保存开始时的快照」——不一样就**不 refreshProject、不清「未保存」**。此前 `refreshProject` 会用库里的旧文本盖掉刚敲的字，这是「保存后回到原剧本」那一族缺陷的形状。自动保存不弹「已保存」的 toast（每几秒弹一次只是噪音），但**失败必须出声**，同一条错误只说一次。
+    - **写作面板会说清楚**：自动保存开着且没有未保存改动时，状态行显示「自动保存」——否则「过一会儿自己存了」用户完全看不见。
+    - **顺带把行数棘轮还回去**：`useProjectEditor` 因这批改动到 1115 > 1060，按域外提两处——`hooks/useNodeEditing.ts`（节点与边的编辑动作，十一处，全是「用户的一次编辑 → Draft 事务」）与 `hooks/saveNarrative.ts` 同类；基线收紧到 **1023**（`engine.ts` 顺带收紧 567→546）。
+    - **判据**：`studioPreferences.test.ts` 6 条（默认值 / 落盘 / 局部更新 / 坏值夹回 / 坏 JSON 退回 / 订阅通知）；E2E `e2e/studio-autosave.spec.ts` 2 条（设置面板开关与间隔双向可改且落本机；自动保存**关着不偷偷存、打开后停笔就存**）。牙：把 `enabled` 写死成 false → 红在「未保存」始终可见；写死成 true → 红在「关着的时候」被偷偷存。
+    - **限度**：偏好只在本机（不跨设备）；自动保存只覆盖剧本视图，画布与结构视图没有自动保存；不保存历史版本（存错了只能靠撤销）；间隔下限 1 秒。
+  - **读数**（2026-12-19 复量）：`pnpm gates` 0；core **215**、axs 182、editor-core 260、web **489** + 4 skipped、admin 39（合计 **1185 passed + 4 skipped**）；`pnpm e2e:desktop` **116 passed + 1 skipped**；`pnpm build` 成功。
   - **门禁观测（2026-12-15）**：`pnpm gates` 曾因 `safe-delete` 拒批删 `packages/core/coverage/.tmp`（一次 50 个）而红在 `test:coverage`；把 `packages/*/coverage` 移走后即过。属于环境批量删除确认，不是覆盖率阈值、也不是代码回归。
   - **2026-12-15（review 收口 + V12 账户页）**：
     - review 两条修掉：`exportProjectFile.ts` 从 `studio/hooks/` 移到 `studio/lib/`（它不是 hook）；`worldAssetRefs` 补 `entity.icon`。

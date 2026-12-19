@@ -36,6 +36,7 @@ export default function WriterWorkspace({ editor }: { editor: ProjectEditor }) {
   onSave={saveWriter}
   saving={saving}
   dirty={axsDirty}
+  autosave={editor.autosaveEnabled}
   scrollToLine={writerScrollLine}
   onBeatSelect={(beat) => setWriterScrollLine(beat.line)}
   onOpenInFlow={openBeatInFlow}

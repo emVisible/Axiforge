@@ -26,6 +26,8 @@ interface WriterPanelProps {
   onSave: () => void;
   saving?: boolean;
   dirty?: boolean;
+  /** 自动保存开着时把这件事说出来：否则「过一会儿自己存了」用户完全看不见 */
+  autosave?: boolean;
   scrollToLine?: number | null;
   onBeatSelect?: (beat: { id: string; line: number; title: string }) => void;
   onOpenInFlow?: (nodeId: string) => void;
@@ -65,6 +67,7 @@ export default function WriterPanel({
   onSave,
   saving,
   dirty,
+  autosave,
   scrollToLine,
   onBeatSelect,
   onOpenInFlow,
@@ -145,6 +148,12 @@ export default function WriterPanel({
             <>
               <span>·</span>
               <span className="text-brand">未保存</span>
+            </>
+          )}
+          {autosave && !dirty && (
+            <>
+              <span>·</span>
+              <span title="停笔后自动保存">自动保存</span>
             </>
           )}
         </div>

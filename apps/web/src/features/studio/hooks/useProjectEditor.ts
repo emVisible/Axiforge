@@ -6,6 +6,9 @@ import type { AxsDiagnostic } from "@axiforge/axs";
 import type { NarrativeSyncRequest } from "@/shared/api/editor";
 import { useDeleteProject } from "@/shared/hooks/useProjects";
 import { formatEverydayAxs } from "@/shared/lib/everydayAxs";
+import { getStudioPreferences } from "@/shared/lib/studioPreferences";
+import { useAutosave } from "./useAutosave";
+import { useStudioPreferences } from "./useStudioPreferences";
 import type { SimTarget } from "../components/ConditionSimulator";
 import { addEdge } from "../flow/FlowCanvas";
 import {
@@ -32,12 +35,11 @@ import { useProjectOutliner } from "../cut/hooks/useProjectOutliner";
 import { useCanvasView } from "./useCanvasView";
 import { persistNarrative } from "./saveNarrative";
 import { useSaveShortcut } from "./useSaveShortcut";
+import { useNodeEditing } from "./useNodeEditing";
 import {
-  conditionGroupFromItems,
   canvasSnapshotFromKernel,
   flowNodeOf,
   inspectorFromNarrative,
-  patchFromForm,
   projectRfEdges,
   projectRfNodes,
   kernelEdgeFromRf,
@@ -56,10 +58,9 @@ import {
   projectWithNotice,
   projectAxsFromCanvas,
 } from "@/features/writer/lib/projection";
-import { sanitizeScript } from "@/features/studio/cut/timelineUtils";
 import { useDraftJournal } from "./useDraftJournal";
 import { fetchProjectDirectory } from "./useProjectDirectory";
-import type { Origin, ProjectMetaPatch } from "@axiforge/editor-core";
+import type { Origin } from "@axiforge/editor-core";
 import { draftFromProject } from "@/features/writer/lib/projection";
 import {
   bundleToResponse,
@@ -119,10 +120,21 @@ export function useProjectEditor(id: string) {
   const [nodeProps, setNodeProps] = useState<string[]>([]);
   const [script, setScript] = useState<Instruction[]>([]);
   const [showPreview, setShowPreview] = useState(false);
-  const [editorMode, setEditorMode] = useState<EditorMode>("cut");
+  /*
+   * 默认落在哪一屏由偏好决定（设置里可改）。偏好读的是 localStorage，同步可得，
+   * 所以初值直接用函数式初值拿，不留一帧的「剪辑」闪一下再跳。
+   */
+  const [editorMode, setEditorMode] = useState<EditorMode>(
+    () => getStudioPreferences().defaultEditorMode,
+  );
   const [showAchievements, setShowAchievements] = useState(false);
   const [axsSource, setAxsSource] = useState("");
   const [axsDirty, setAxsDirty] = useState(false);
+  /** 屏幕上的最新文本：保存期间要靠它判断「用户是不是又敲了字」 */
+  const axsSourceRef = useRef(axsSource);
+  axsSourceRef.current = axsSource;
+  /** 自动保存上一次报过的错：同一条错不重复刷屏 */
+  const lastAutosaveErrorRef = useRef<string | null>(null);
   /** 投影丢了东西的那条常驻说明（toast 会自己消失，而这条说的是存档里已经少了内容） */
   const [projectionNotice, setProjectionNotice] = useState<string | null>(null);
   const [allProjectNodes, setAllProjectNodes] = useState<ProjectNodeResponse[]>([]);
@@ -508,136 +520,44 @@ export function useProjectEditor(id: string) {
     setSelectedEdgeId(null);
   }, []);
 
-  const updateSelectedNode = (data: Partial<NodeFormState>) => {
-    if (!selectedNode) return;
-    const nd = { ...nodeForm, ...data };
-    setNodeForm(nd);
-    dispatch(
-      {
-        kind: "node.patch",
-        nodeId: selectedNode.id,
-        patch: patchFromForm(nd),
-      },
-      editOrigin,
-    );
-  };
-
-  const updateConditions = useCallback(
-    (newC: ConditionItem[]) => {
-      setConditions(newC);
-      if (!selectedNode) return;
-      dispatch(
-        {
-          kind: "node.patch",
-          nodeId: selectedNode.id,
-          patch: { trigger_condition: conditionGroupFromItems(newC) as Condition | null },
-        },
-        editOrigin,
-      );
-    },
-    [selectedNode, dispatch, editOrigin],
-  );
-
-  const updateEffects = useCallback(
-    (newE: EffectItem[]) => {
-      setEffects(newE);
-      if (!selectedNode) return;
-      dispatch(
-        { kind: "node.patch", nodeId: selectedNode.id, patch: { effects: newE } },
-        editOrigin,
-      );
-    },
-    [selectedNode, dispatch, editOrigin],
-  );
-
-  const updateScript = useCallback(
-    (newS: Instruction[]) => {
-      const cleaned = sanitizeScript(newS);
-      setScript(cleaned);
-      if (!selectedNode) return;
-      // 单一写入口：内核事务校验并入日志（Draft 唯一持有者，投影自动反映）
-      dispatch(
-        { kind: "script.replace", nodeId: selectedNode.id, script: cleaned },
-        editOrigin,
-      );
-    },
-    [selectedNode, dispatch, editOrigin],
-  );
-
-  const renameBeat = useCallback(
-    (nodeId: string, title: string) => {
-      dispatch({ kind: "node.patch", nodeId, patch: { title } }, editOrigin);
-    },
-    [dispatch, editOrigin],
-  );
-
-  const patchProjectMeta = useCallback(
-    async (patch: ProjectMetaPatch) => {
-      if (!id) return;
-      try {
-        const p = providerRef.current;
-        if (!p) throw new Error("provider 未就绪");
-        const res = await p.updateProjectMeta(id, patch);
-        if (!res.ok) throw new Error(res.error.code);
-        await outliner.refresh();
-        showToast("已保存项目信息");
-      } catch {
-        showToast("保存失败", "error");
-      }
-    },
-    [id, outliner],
-  );
-
-  const updateNodeProps = useCallback(
-    (newProps: string[]) => {
-      setNodeProps(newProps);
-      if (!selectedNode) return;
-      dispatch(
-        { kind: "node.patch", nodeId: selectedNode.id, patch: { props: newProps } },
-        editOrigin,
-      );
-    },
-    [selectedNode, dispatch, editOrigin],
-  );
+  /*
+   * 节点与边的编辑动作已外提到 `useNodeEditing`：它们自成一族（用户的一次编辑 →
+   * Draft 事务），留在本 hook 里会让文件越过行数棘轮。
+   */
+  const {
+    updateSelectedNode,
+    updateConditions,
+    updateEffects,
+    updateScript,
+    renameBeat,
+    patchProjectMeta,
+    updateNodeProps,
+    deleteSelectedNode,
+    handleEdgeLabelChange,
+    handleDeleteEdge,
+  } = useNodeEditing({
+    selectedNode,
+    nodeForm,
+    setNodeForm,
+    setConditions,
+    setEffects,
+    setScript,
+    setNodeProps,
+    dispatch,
+    editOrigin,
+    draft,
+    setSelectedId,
+    setSelectedEdgeId,
+    projectId: id,
+    providerRef,
+    refreshOutliner: outliner.refresh,
+    showToast,
+  });
 
   useEffect(() => {
     if (editorMode !== "cut" || selectedNode || rfNodes.length === 0) return;
     selectFlowNode(rfNodes[0]!);
   }, [editorMode, rfNodes, selectedNode, selectFlowNode]);
-
-  const deleteSelectedNode = () => {
-    if (!selectedNode) return;
-    const title = (selectedNode.data.title as string) || "未命名";
-    if (
-      !confirm(
-        `删除整个 Beat「${title}」？\n其演出脚本、条件与效果将一并移除（不是只删一条指令）。`,
-      )
-    ) {
-      return;
-    }
-    dispatch({ kind: "node.remove", nodeId: selectedNode.id }, "flow");
-    setSelectedId(null);
-  };
-
-  const handleEdgeLabelChange = (edgeId: string, label: string) => {
-    dispatch(
-      {
-        kind: "edges.replaceAll",
-        edges: draft.edges.map((e) =>
-          e.id === edgeId ? { ...e, label } : e,
-        ),
-      },
-      "flow",
-    );
-  };
-
-  const handleDeleteEdge = (edgeId: string) => {
-    dispatch(
-      { kind: "edges.replaceAll", edges: draft.edges.filter((e) => e.id !== edgeId) },
-      "flow",
-    );
-    setSelectedEdgeId(null);
-  };
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -702,14 +622,19 @@ export function useProjectEditor(id: string) {
     await exportProjectFile(p, id, project?.title || "", showToast);
   }, [id, project, showToast]);
 
-  const saveWriter = async () => {
+  /**
+   * 保存剧本。`silent` 用于自动保存：自动保存不该弹「已保存」的 toast——
+   * 每隔几秒弹一次只是噪音；但**失败必须出声**，否则丢稿是无声的。
+   */
+  const saveWriter = async (options: { silent?: boolean } = {}) => {
     if (!id || !project) return;
+    const atStart = axsSource;
     setSaving(true);
     try {
       const rolesMap = Object.fromEntries(
         projectRoles.map((r) => [r.name, r.characterRefId]),
       );
-      const source = formatEverydayAxs(axsSource, rolesMap);
+      const source = formatEverydayAxs(atStart, rolesMap);
       const payload = axsToSyncPayload(
         source,
         rolesMap,
@@ -718,12 +643,33 @@ export function useProjectEditor(id: string) {
       );
       await dispatchSaveNarrative(payload);
       dispatch({ kind: "axs.import", source, roles: rolesMap }, "writer");
-      if (source !== axsSource) setAxsSource(source);
-      await refreshProject();
-      showToast("剧本已保存");
+      if (source !== atStart) setAxsSource(source);
+      /*
+       * 保存期间用户可能又敲了字。这时**不能** refreshProject：刷新会用库里的旧文本
+       * 盖掉屏幕上的新文本——这正是「保存后回到原剧本」那类缺陷的形状。
+       * 同理「未保存」也不能清：屏幕上还有没存进去的字。
+       */
+      const unchanged = axsSourceRef.current === atStart;
+      if (unchanged) {
+        setAxsDirty(false);
+        if (options.silent) {
+          lastAutosaveErrorRef.current = null;
+        } else {
+          await refreshProject();
+          showToast("剧本已保存");
+        }
+      } else if (!options.silent) {
+        showToast("已保存，但保存期间又有新改动");
+      }
     } catch (e) {
       // 失败时**不回滚屏幕上的文本、也不 refresh**：那是用户刚写的，盖掉它等于替他删稿。
-      showToast(e instanceof Error ? e.message : "保存失败", "error");
+      const message = e instanceof Error ? e.message : "保存失败";
+      if (options.silent) {
+        // 同一条自动保存错误只说一次：否则用户每敲一个字就弹一次
+        if (message === lastAutosaveErrorRef.current) return;
+        lastAutosaveErrorRef.current = message;
+      }
+      showToast(message, "error");
     } finally {
       setSaving(false);
     }
@@ -859,6 +805,21 @@ export function useProjectEditor(id: string) {
     else void saveAll();
   });
 
+  /*
+   * 自动保存：停笔后自动存一次剧本。开关与间隔在「工作室设置」里。
+   * 只在剧本视图生效——画布与结构视图的保存语义不同（saveAll 存的是画布）。
+   */
+  const preferences = useStudioPreferences();
+  useAutosave({
+    enabled: preferences.autosaveEnabled,
+    delayMs: preferences.autosaveDelayMs,
+    dirty: axsDirty,
+    active: editorMode === "writer",
+    saving,
+    revision: axsSource,
+    onSave: () => void saveWriter({ silent: true }),
+  });
+
   const simTargets: SimTarget[] = selectedNode
     ? rfEdges
         .filter((e) => e.source === selectedNode.id)
@@ -990,6 +951,8 @@ export function useProjectEditor(id: string) {
     setAxsSource,
     axsDirty,
     setAxsDirty,
+    /** 自动保存开着吗：写作面板要把这件事说出来 */
+    autosaveEnabled: preferences.autosaveEnabled,
     projectionNotice,
     allProjectNodes,
     writerScrollLine,

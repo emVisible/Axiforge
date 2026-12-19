@@ -178,3 +178,22 @@ export function fitRect(
     panY: centerY * baseHeight * zoom - baseHeight / 2,
   }, baseWidth, baseHeight);
 }
+
+/**
+ * 把一个归一化坐标挪到视口中心（缩放给定时沿用，缺省 1）。
+ * 搜索命中、`?pin=` 分享链接都靠它把地点真的挪到眼前——只选中不动视口，
+ * 在千点地图上等于「选中了但看不见」。
+ */
+export function focusPoint(
+  point: { readonly x: number; readonly y: number },
+  zoom: number,
+  baseWidth: number,
+  baseHeight: number,
+): MapViewport {
+  const z = clampZoom(zoom);
+  return clampPan({
+    zoom: z,
+    panX: point.x * baseWidth * z - baseWidth / 2,
+    panY: point.y * baseHeight * z - baseHeight / 2,
+  }, baseWidth, baseHeight);
+}

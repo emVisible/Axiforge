@@ -284,7 +284,7 @@ export function pinStaysVisible(map: WorldMapV2, pinId: string | null): boolean 
 export function updatePlaceText(
   world: WorldDocumentV2,
   entityId: string,
-  patch: { name?: string; summary?: string },
+  patch: { name?: string; summary?: string; body?: string },
 ): WorldDocumentV2 {
   return {
     ...world,

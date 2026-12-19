@@ -11,6 +11,7 @@ export default function WorldPlaceInspector({
   pin,
   onName,
   onSummary,
+  onBody,
   onVisibility,
   onDelete,
   childMapTitle,
@@ -21,6 +22,7 @@ export default function WorldPlaceInspector({
   pin: WorldPinV2 | undefined;
   onName: (name: string) => void;
   onSummary: (summary: string) => void;
+  onBody: (body: string) => void;
   onVisibility: (visibility: WorldVisibility) => void;
   onDelete: () => void;
   childMapTitle?: string;
@@ -86,6 +88,13 @@ export default function WorldPlaceInspector({
         value={entity.summary}
         onChange={(event) => onSummary(event.target.value)}
         placeholder="读者在这里会看到什么？"
+      />
+      <Textarea
+        label="正文"
+        rows={6}
+        value={entity.body ?? ""}
+        onChange={(event) => onBody(event.target.value)}
+        placeholder="这一条的长文：读者在公开页展开后看到的内容（可留空）"
       />
       <div>
         <p className="mb-1.5 text-xs font-medium text-ink-muted">读者可见性</p>

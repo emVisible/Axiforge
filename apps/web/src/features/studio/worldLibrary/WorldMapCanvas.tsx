@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
-import type { WorldDocumentV2, WorldMapV2 } from "@axiforge/core";
+import type { WorldDocumentV2, WorldMapV2, WorldPinV2 } from "@axiforge/core";
 
 import { getImageUrl } from "@/shared/lib/imageUrl";
+import MapEmptyHint from "./MapEmptyHint";
 import WorldMapFog from "./WorldMapFog";
 import WorldMapPinButton from "./WorldMapPinButton";
 import WorldMapZoomControls from "./WorldMapZoomControls";
 import { pinsInActiveLens } from "./worldMapDraft";
 import { readerPinsOf, readerRoutesOf } from "./worldReaderDiscovery";
+import { useFocusPin } from "./useFocusPin";
 import {
   IDENTITY_VIEWPORT,
   PIN_RENDER_BUDGET,
@@ -52,6 +54,8 @@ export default function WorldMapCanvas({
   readerView = false,
   knownPinIds,
   startPinId,
+  focusPinId,
+  pinFilter,
 }: {
   world: WorldDocumentV2;
   map: WorldMapV2;
@@ -68,6 +72,10 @@ export default function WorldMapCanvas({
   readerView?: boolean;
   knownPinIds?: ReadonlySet<string>;
   startPinId?: string | null;
+  /** 要挪到视口中心的地点（搜索命中 / `?pin=` 分享链接） */
+  focusPinId?: string | null;
+  /** 只画通过过滤的地点（作者端的可见性筛选） */
+  pinFilter?: (pin: WorldPinV2) => boolean;
 }) {
   const outerRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -89,9 +97,10 @@ export default function WorldMapCanvas({
   const showImage = Boolean(imageUrl) && (baseLayer?.visible ?? true);
   const fogged = readerView && knownPinIds !== undefined;
   const readerPins = readerView ? readerPinsOf(map) : pinsInActiveLens(map);
+  const filteredPins = pinFilter ? readerPins.filter(pinFilter) : readerPins;
   const visiblePins = fogged
-    ? readerPins.filter((pin) => knownPinIds.has(pin.id))
-    : readerPins;
+    ? filteredPins.filter((pin) => knownPinIds.has(pin.id))
+    : filteredPins;
   const visiblePinIds = new Set(visiblePins.map((pin) => pin.id));
   const visibleRoutes = (readerView ? readerRoutesOf(map) : map.routes).filter(
     (route) => visiblePinIds.has(route.fromPinId) && visiblePinIds.has(route.toPinId),
@@ -130,6 +139,9 @@ export default function WorldMapCanvas({
   useEffect(() => {
     setViewport(IDENTITY_VIEWPORT);
   }, [map.id]);
+
+  // 定位到某个地点：把它挪到视口中心
+  useFocusPin({ map, focusPinId: focusPinId ?? null, baseWidth, baseHeight, setViewport });
 
   useEffect(() => {
     const outer = outerRef.current;
@@ -372,11 +384,7 @@ export default function WorldMapCanvas({
         </div>
 
         {visiblePins.length === 0 && (
-          <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-ink-faint">
-            {fogged
-              ? "这里还没有已发现的地点"
-              : map.pins.length > 0 ? "这个透镜还没有 pin" : "点「放地点」，在图上放下第一个地点"}
-          </p>
+          <MapEmptyHint fogged={fogged} filtered={Boolean(pinFilter)} hasPins={map.pins.length > 0} />
         )}
       </div>
 

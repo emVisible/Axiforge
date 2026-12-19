@@ -15,6 +15,7 @@ import {
   showsPinLabels,
   visibleRect,
   zoomAt,
+  focusPoint,
 } from "./worldMapViewport";
 
 const BASE = { width: 800, height: 600 };
@@ -107,5 +108,21 @@ describe("worldMapViewport", () => {
     expect((rect.x0 + rect.x1) / 2).toBeCloseTo(0.375, 6);
     expect((rect.y0 + rect.y1) / 2).toBeCloseTo(0.375, 6);
     expect(fitRect({ x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, BASE.width, BASE.height).zoom).toBe(MAX_ZOOM);
+  });
+});
+
+describe("focusPoint", () => {
+  it("把归一化坐标挪到视口中心，缩放沿用给定值", () => {
+    const viewport = focusPoint({ x: 0.5, y: 0.5 }, 2, 1000, 500);
+    expect(viewport.zoom).toBe(2);
+    const rect = visibleRect(viewport, 1000, 500);
+    expect((rect.x0 + rect.x1) / 2).toBeCloseTo(0.5, 6);
+    expect((rect.y0 + rect.y1) / 2).toBeCloseTo(0.5, 6);
+  });
+
+  it("贴边的点不会把地图拖出界（平移被夹住）", () => {
+    const viewport = focusPoint({ x: 0.05, y: 0.05 }, 1, 1000, 500);
+    expect(viewport.panX).toBeGreaterThanOrEqual(0);
+    expect(viewport.panY).toBeGreaterThanOrEqual(0);
   });
 });

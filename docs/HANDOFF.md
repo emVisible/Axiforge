@@ -3,7 +3,7 @@
 > **后续执行入口：`docs/PLAN-core-experience.md`。上下文丢失后先读它，再动代码；进度以该文档第 5 节台账为准。产品方向：`docs/PLAN-product-direction.md`；关系型叙事：`docs/PLAN-relation-novel.md`；世界志地图：`docs/PLAN-world-map.md`；可嵌入分片：`docs/PLAN-embeddable-fragment.md`；边玩边改：`docs/PLAN-live-authoring.md`；AXS 日常语法：`docs/PLAN-axs-everyday.md`；创作者体验：`docs/PLAN-creator-experience.md`；视觉/音频资产专项：`docs/PLAN-visual-audio-assets.md`。**
 
 - **当前恢复点 2026-12-19 15:0x（V23：公开世界页 + `.axworld` 素材随包；优先于下方所有历史快照）**
-  - **仓库**：`main`@`836da61`（已推送 `origin/main`）；本轮（V23 地基 + review 收口）未提交；`backend/uv.lock`、`providers/__init__.py`、`Clearance/`、`content/reference/`、`vibe_images/` 仍未纳入提交。
+  - **仓库**：`main`@`b191957`（已推送 `origin/main`）；本轮（V23 地基 + review 收口 + 公开世界页 + `.axworld` 素材随包）已入库；`backend/uv.lock`、`providers/__init__.py`、`Clearance/`、`content/reference/`、`vibe_images/` 仍未纳入提交。
   - **做掉**：`.axsp` 容器新增可选 `world.json`（ADR-032 §2 第 4 条）。导出取项目绑定世界的**导出时刻**快照；**底图/图层图/pin 图标的字节也一起进包**（工程侧 `collectAssetRefs` 看不到它们，只装 JSON 会得到一张空画布）；导入时同 id 且内容不同存「（导入副本）」并绑定到新工程，官方 id 降级为个人副本；读者发现状态不进包；包内世界损坏判 `corrupted`，不静默当没有。世界导入失败不阻断工程导入，但页面会说出来。
   - **界面路径已验**：`e2e/world-snapshot.spec.ts` 走真按钮（新建世界 → 放点连线 → 绑定 → 编辑器「导出」→ 下载 → 用产品解包器读回），钉住 world.json、manifest.world 与底图字节；去掉 extraAssets 时该条红在 `Received array: []`。
   - **2026-12-12 续做（读者进度接播放器）**：绑定了 V2 世界的工程里，`@map goto/unlock <目标>` 不再无效。目标按 pin id / pin 标签 / 实体 id / 实体名字命中（不要求写地图 id），点亮目标与读者视野内的相邻地点，写入世界读层（不进世界文档、不进存档）。规则下沉到 `packages/core/src/worldReaderReveal.ts`（读者预览与播放器共用一份），`features/studio/worldLibrary/worldReaderDiscovery.ts` 与 `worldMapDraft.ts` 改为重导出。判据：core `worldReaderReveal.test.ts` 5 条、web `player/lib/worldReveal.test.ts` 4 条；把 `revealByTarget` 的调用换成空实现时后者红 2 条。
